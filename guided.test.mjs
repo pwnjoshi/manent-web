@@ -28,7 +28,7 @@ try {
     assert.equal(await p.evaluate(() => document.body.scrollWidth), w);
     await p.getByLabel("Play evidence").click();
     await p.waitForTimeout(500);
-    const time = await p.locator("audio").evaluate((a) => a.currentTime);
+    const time = await p.locator(".clip audio").evaluate((a) => a.currentTime);
     assert(time >= 14 && time < 16);
     await click("Use ₹18,000");
     await click("Undo last review");
@@ -45,7 +45,7 @@ try {
     await p.fill("#due", "2027-01-07");
     await click("Assign task");
     await click("View handover");
-    assert.match(await p.locator("pre").innerText(), /18,000/);
+    assert.match(await p.locator(".transfer").innerText(), /18,000/);
     console.log("Guided handover passed", w);
   }
   await p.setViewportSize({ width: 1360, height: 940 });
@@ -69,3 +69,4 @@ try {
 } finally {
   await b.close();
 }
+

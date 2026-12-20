@@ -1,0 +1,265 @@
+.workspace.clean aside {
+  width: 238px;
+  padding: 24px 16px 16px;
+  gap: 5px;
+  height: 100dvh;
+}
+.workspace.clean aside .brand,
+.front.clear .brand {
+  font:
+    800 24px/1 "Plus Jakarta Sans Variable",
+    sans-serif;
+  letter-spacing: -1.1px;
+  gap: 10px;
+}
+.front.clear .brand img,
+.workspace.clean .brand img {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 4px 7px #5040bc24);
+}
+.workspace.clean aside select {
+  font-size: 14px;
+  font-weight: 650;
+  margin: 22px 0 12px;
+  border: 1px solid var(--line);
+  padding: 12px;
+  background: var(--bg);
+  width: 100%;
+}
+.workspace.clean aside .nav {
+  height: 44px;
+  min-height: 44px;
+  flex: 0 0 44px;
+  gap: 13px;
+  line-height: 20px;
+  padding: 0 13px;
+  font-weight: 550;
+  font-size: 15px;
+  border-radius: 12px;
+  white-space: nowrap;
+  color: var(--ink);
+  border: none;
+}
+.workspace.clean aside .nav svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.workspace.clean aside .nav:hover {
+  background: var(--lav);
+}
+.workspace.clean aside .nav.active {
+  color: #4431b2;
+  background: #edeaff;
+  font-weight: 700;
+}
+.workspace.clean aside .nav.active svg {
+  color: inherit;
+}
+.workspace.clean aside .nav svg.vidurMark,
+svg.vidurMark {
+  width: 24px;
+  height: 24px;
+  stroke: none;
+  flex: none;
+}
+.countBadge {
+  margin-left: auto;
+  background: var(--bg);
+  border-radius: 7px;
+  font:
+    600 12px/22px "DM Sans Variable",
+    sans-serif;
+  padding: 0 7px;
+  color: var(--muted);
+}
+.workspace.clean .nav.active .countBadge {
+  background: white;
+  color: inherit;
+}
+.workspace.clean aside .allTools {
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 5px;
+  overflow: visible;
+  flex: none;
+}
+.workspace.clean aside .allTools summary {
+  font-size: 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.workspace.clean aside > small {
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 14px 10px 4px;
+}
+.railScrim {
+  display: none;
+}
+.handoffHead,
+.handoffLinks {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.handoffHead {
+  justify-content: space-between;
+  padding: 12px 0 20px;
+}
+.handoffGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(235px, 1fr);
+  gap: 22px;
+}
+.handoffGrid section {
+  min-width: 0;
+}
+.handoffGrid article.card {
+  margin: 14px 0;
+  padding: 21px;
+  overflow-wrap: anywhere;
+}
+.handoffGrid article p {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  margin: 8px 0 14px;
+}
+.handoffGrid article h3,
+.handoffGrid article h4 {
+  margin: 12px 0;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-size: 19px;
+}
+.handoffGrid article small {
+  color: var(--violet);
+  font-size: 13px;
+  font-weight: 600;
+}
+.handoffGrid button {
+  white-space: normal;
+  text-align: left;
+  min-height: 44px;
+}
+.handoffGrid input {
+  width: 100%;
+}
+.handoffLinks {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.workspace .days button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  line-height: 1.4;
+  font-size: 13px;
+  height: auto;
+  min-height: 38px;
+}
+.monthAgenda {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .month .days {
+    display: none;
+  }
+  .monthAgenda {
+    display: grid;
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .monthAgenda:empty:before {
+    content: "No meetings or deadlines this month.";
+    padding: 24px 0;
+  }
+  .monthAgenda button {
+    white-space: normal;
+    text-align: left;
+    overflow-wrap: anywhere;
+    justify-content: flex-start;
+    gap: 16px;
+    min-height: 50px;
+  }
+  .monthAgenda b {
+    background: var(--lav);
+    color: var(--violet);
+    padding: 9px;
+    border-radius: 10px;
+  }
+  .month > .row {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 850px) {
+  .railScrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: #10102e77;
+    z-index: 9;
+    border-radius: 0;
+    border: none;
+  }
+  .workspace.clean aside.show {
+    z-index: 10;
+    width: min(300px, 89vw);
+    top: 0;
+    left: 0;
+    box-shadow: 6px 0 30px #1315361f;
+  }
+  .workspace.clean .bar .mobile,
+  .workspace.clean aside .mobile {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 6px;
+  }
+}
+@media (max-width: 900px) {
+  .handoffGrid {
+    grid-template-columns: 1fr;
+  }
+  .handoffGrid section + section {
+    grid-row: 1;
+  }
+  .handoffGrid article.card {
+    padding: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .workspace.clean .bar {
+    gap: 5px;
+    padding: 0 9px;
+  }
+  .workspace.clean .bar select {
+    min-width: 0;
+    flex: 1;
+  }
+  .workspace.clean .bar button {
+    padding: 8px;
+  }
+  .workspace.clean .bar .push {
+    display: none;
+  }
+  .workspace.clean .bar .purple {
+    font-size: 12px;
+  }
+  .front.clear .brand {
+    font-size: 21px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace *,
+  .front * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

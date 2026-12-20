@@ -31,6 +31,25 @@ export default function Month({ ms, open }) {
           </button>
         </div>
       </div>
+      <div className="monthAgenda">
+        {items
+          .filter((x) =>
+            x.date?.startsWith(y + "-" + String(m + 1).padStart(2, "0") + "-"),
+          )
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .map((x, i) => (
+            <button
+              key={i}
+              onClick={() => open(x.m, x.task ? "Tasks" : "Minutes")}
+            >
+              <b>{x.date.slice(-2)}</b>
+              <span>
+                {x.task ? "Due · " : ""}
+                {x.text}
+              </span>
+            </button>
+          ))}
+      </div>
       <div className="days">
         {"Mon Tue Wed Thu Fri Sat Sun".split(" ").map((day) => (
           <strong key={day}>{day}</strong>

@@ -1,0 +1,163 @@
+.caseFile {
+  width: min(530px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(19px, 4vw, 32px);
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  color: #191936;
+  text-align: left;
+  font:
+    16px/1.5 "DM Sans Variable",
+    system-ui;
+  box-shadow: 0 30px 100px #10103542;
+}
+.caseFile::backdrop {
+  background: #10142e99;
+  backdrop-filter: blur(7px);
+}
+body:has(.caseFile[open]) {
+  overflow: hidden;
+}
+.caseBar,
+.choices {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.caseBar {
+  color: #554dc2;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  font-weight: 800;
+}
+.caseBar button {
+  background: #f3f4fb;
+  color: #33335f;
+  padding: 8px;
+  border: none;
+  border-radius: 50%;
+}
+.caseFile h2,
+.clear .caseFile h2 {
+  font:
+    700 clamp(26px, 4vw, 34px)/1.12 "Plus Jakarta Sans Variable",
+    system-ui;
+  letter-spacing: -1.2px;
+  margin: 14px 0;
+}
+.caseFile h3 {
+  margin: 18px 0 6px;
+  font-size: 20px;
+  color: #4640a3;
+}
+.caseFile p,
+.clear .caseFile p {
+  font: inherit;
+  margin: 10px 0 18px;
+  color: #41435e;
+}
+.caseFile audio {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 12px 0 0;
+}
+.excerpt {
+  background: #f3f3ff;
+  border-radius: 18px;
+  padding: 16px;
+}
+.caseFile button,
+.caseLink {
+  cursor: pointer;
+}
+button.caseLink,
+.clear button.caseLink {
+  background: transparent;
+  color: #5349c1;
+  border: 0;
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.caseFile .ink,
+.clear .caseFile .ink {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #4438be;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  width: 100%;
+  padding: 15px 8px;
+  font-size: 15px;
+}
+.caseFile small,
+.clear .caseFile small {
+  display: block;
+  margin: 8px 0;
+  color: #646781;
+  font-size: 12px;
+}
+.choices {
+  margin: 20px 0 4px;
+}
+.choices button,
+.turn {
+  border: 1px solid #cecee9;
+  background: white;
+  color: #242450;
+  border-radius: 12px;
+  padding: 14px;
+  font-weight: 700;
+  font-size: 18px;
+  flex: 1;
+  justify-content: center;
+}
+.choices button:hover,
+.turn[aria-current="true"] {
+  background: #efefff;
+  border-color: #655ce3;
+}
+.caseFile .turn {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+  margin: 8px 0;
+  padding: 10px;
+}
+.turn b {
+  display: block;
+  color: #4d43ac;
+}
+.caseFile details {
+  margin: 15px 0;
+  cursor: pointer;
+}
+.caseFile button:focus-visible,
+.caseLink:focus-visible {
+  outline: 3px solid #7868f8;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .caseFile[open] {
+    animation: riseCase 0.24s ease-out;
+  }
+  @keyframes riseCase {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+}

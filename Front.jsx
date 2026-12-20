@@ -1,4 +1,6 @@
+import { Investigation } from "./Investigation";
 import { Listen } from "./Guide";
+import { VidurMark } from "./Identity";
 import React, { useState, useRef } from "react";
 import {
   ArrowRight,
@@ -55,9 +57,9 @@ function Preview() {
         </div>
         <h3>Festival planning</h3>
         <div className="lined">
-          Marketing budget <s>₹25,000</s>
+          Marketing budget · ₹25,000
           <br />
-          <mark>Approved amount　₹18,000</mark>
+          <mark>Draft · Check against audio</mark>
         </div>
         <div className="audioNote">
           <small>
@@ -144,11 +146,12 @@ const faqs = [
   ],
 ];
 export default function Front({ demo, auth, Logo }) {
-  const [step, S] = useState(1),
+  const [step, S] = useState(0),
     [question, Q] = useState(0),
     [menu, M] = useState(false),
     [faq, F] = useState(0);
-  const start = () => auth("register");
+  const guest = import.meta.env.VITE_GUEST_ONLY === "true";
+  const start = guest ? () => demo() : () => auth("register");
   return (
     <div className="front clear" id="top">
       <div className="vista">
@@ -163,11 +166,13 @@ export default function Front({ demo, auth, Logo }) {
             <a href="#faq">FAQ</a>
           </nav>
           <div className="row">
-            <button className="plain" onClick={() => auth("login")}>
-              Sign in
-            </button>
+            {!guest && (
+              <button className="plain" onClick={() => auth("login")}>
+                Sign in
+              </button>
+            )}
             <button className="ink" onClick={start}>
-              Get started <ArrowUpRight />
+              {guest ? "Open demo" : "Get started"} <ArrowUpRight />
             </button>
             <button
               aria-label="Menu"
@@ -186,13 +191,15 @@ export default function Front({ demo, auth, Logo }) {
               you can <em>trust.</em>
             </h1>
             <p>
-              Record a meeting or add a transcript. Manent shows you what to
-              check before you share the minutes.
+              Did the committee approve ₹25,000, or just discuss it? Check the
+              recording before the draft becomes official.
             </p>
-            <button onClick={demo} className="ink">
+            <Investigation demo={demo} />
+            <br />
+            <button onClick={demo} className="caseLink">
               Try a sample meeting <ArrowRight />
             </button>
-            <small>No sign-up needed. Takes about a minute.</small>
+            <small>No login or microphone needed. Reload to reset.</small>
           </div>
           <Preview />
         </div>
@@ -270,7 +277,7 @@ export default function Front({ demo, auth, Logo }) {
           </div>
           <div key={question} className="reply">
             <div className="orb">
-              <Sparkles />
+              <VidurMark />
             </div>
             <small>VIDUR　 /　 EXAMPLE ANSWER</small>
             <blockquote>{cards[question][1]}</blockquote>
@@ -353,7 +360,8 @@ export default function Front({ demo, auth, Logo }) {
           Remember <em>what matters.</em>
         </h2>
         <button className="ink" onClick={start}>
-          Create your workspace <ArrowRight />
+          {guest ? "Explore the sample club" : "Create your workspace"}{" "}
+          <ArrowRight />
         </button>
       </div>
       <footer>

@@ -1,3 +1,4 @@
+import { VidurMark } from "./Identity";
 import React, { useState as use, useEffect } from "react";
 import {
   AudioLines,
@@ -199,7 +200,7 @@ export function Assistant({ ms, open, compact }) {
   return (
     <section className="assistant card">
       <strong>
-        <Sparkles /> Vidur
+        <VidurMark /> Vidur
       </strong>
       <p>
         Ask about a decision or a commitment. Every source stays inside the

@@ -1,3 +1,4 @@
+import { Replay } from "./Investigation";
 import { CalendarFile } from "./more";
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -53,6 +54,10 @@ export function Listen({ src, line, end, context = false }) {
     [on, S] = useState(false),
     [time, T] = useState(0),
     [err, E] = useState("");
+  React.useLayoutEffect(()=>{
+    const clip=ref.current;
+    return ()=>clip?.pause();
+  },[src,line,end,context]);
   const stampStart =
     stamp(line)
       ?.split(":")
@@ -328,6 +333,7 @@ export function Guide({
           <ArrowLeft /> Meetings
         </button>
         <span>{m.title}</span>
+        {demo && m.sample && <Replay />}
         <Menu
           label={
             <>

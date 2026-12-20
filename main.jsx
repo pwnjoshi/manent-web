@@ -83,13 +83,16 @@ const $ = (id) => document.getElementById(id),
 function Logo() {
   return (
     <span className="brand">
-      <img width="34" src="/mark.svg" />
+      <img width="36" height="36" alt="" src="/mark.svg" />
       Manent
     </span>
   );
 }
 import Front from "./Front";
 import "./workspace.css";
+import { RailIcon, VidurMark, Handover } from "./Identity";
+import "./rail.css";
+import {managePlayback} from "./playback";
 function Landing(props) {
   return <Front {...props} Logo={Logo} />;
 }
@@ -210,6 +213,7 @@ function App() {
         })
         .catch(() => {});
   }, []);
+  effect(managePlayback, []);
   const timer = useRef(),
     org = orgs.find((x) => x.id === oid) || orgs[0],
     o = org && (demo ? view(org, user) : org),
@@ -223,6 +227,18 @@ function App() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => F(""), 4200);
   }
+  effect(() => {
+    if (!side) return;
+    const close = (e) => {
+      if (e.key === "Escape") {
+        S(false);
+        document.querySelector('[aria-label="Open navigation"]')?.focus();
+      }
+    };
+    document.addEventListener("keydown", close);
+    document.querySelector('[aria-label="Close navigation"]')?.focus();
+    return () => document.removeEventListener("keydown", close);
+  }, [side]);
   function go(n) {
     if (n === "landing") history.replaceState(null, "", location.pathname);
     P(n);
@@ -236,8 +252,30 @@ function App() {
     T(x.restricted ? "Minutes" : t);
     go("Meeting");
   }
-  function start() {
+  function start(corrected = false) {
+    if (
+      demo &&
+      !window.confirm(
+        "Reset this practice workspace? Your sample edits will be discarded.",
+      )
+    )
+      return;
     const a = seed();
+    if (corrected === true) {
+      const meeting = a.meetings[0];
+      const item = verify(meeting.t, meeting.draft).find(
+        (x) => x.status === "Contradicted",
+      );
+      if (item?.fix)
+        apply(a, secretary, {
+          op: "correct",
+          id: meeting.id,
+          data: {
+            claim: item.claim,
+            draft: meeting.draft.replace(item.claim, () => item.fix),
+          },
+        });
+    }
     D(true);
     O([a]);
     B(a.id);
@@ -307,11 +345,16 @@ function App() {
         "nav " +
         (page === n || (page === "Meeting" && n === "Meetings") ? "active" : "")
       }
+      aria-current={
+        page === n || (page === "Meeting" && n === "Meetings")
+          ? "page"
+          : undefined
+      }
       onClick={() => go(n)}
     >
-      <I />
+      <RailIcon name={n} fallback={I} />
       {n}
-      {n === "Meetings" && <small className="push">{ms.length}</small>}
+      {n === "Meetings" && <span className="countBadge">{ms.length}</span>}
     </button>
   );
   const filtered = ms.filter((x) =>
@@ -495,10 +538,25 @@ function App() {
               (page === "Meeting" && tab === "Guide" ? "inGuide" : "")
             }
           >
-            <aside className={side ? "show" : ""}>
+            {side && (
+              <button
+                className="railScrim"
+                aria-label="Dismiss menu"
+                onClick={() => S(false)}
+              />
+            )}
+            <aside
+              id="workspace-menu"
+              aria-label="Workspace navigation"
+              className={side ? "show" : ""}
+            >
               <div className="row between">
                 <Logo />
-                <button className="mobile" onClick={() => S(false)}>
+                <button
+                  className="mobile"
+                  aria-label="Close navigation"
+                  onClick={() => S(false)}
+                >
                   <X />
                 </button>
               </div>
@@ -522,20 +580,38 @@ function App() {
               </select>
               {navs
                 .filter(([n]) =>
-                  ["Home", "Meetings", "Tasks", "Vidur"].includes(n),
+                  [
+                    "Home",
+                    "Meetings",
+                    "Calendar",
+                    "Tasks",
+                    "Handover",
+                    "Vidur",
+                  ].includes(n),
                 )
                 .map(([n, I]) => btn(n, I))}
               <details
                 className="allTools"
                 open={navs
                   .slice(2)
-                  .some(([n]) => page === n && !["Tasks", "Vidur"].includes(n))}
+                  .some(
+                    ([n]) =>
+                      page === n &&
+                      !["Tasks", "Handover", "Calendar", "Vidur"].includes(n),
+                  )}
               >
                 <summary>More tools</summary>
                 {navs
                   .filter(
                     ([n]) =>
-                      !["Home", "Meetings", "Tasks", "Vidur"].includes(n),
+                      ![
+                        "Home",
+                        "Meetings",
+                        "Calendar",
+                        "Tasks",
+                        "Handover",
+                        "Vidur",
+                      ].includes(n),
                   )
                   .map(([n, I]) => btn(n, I))}
               </details>
@@ -562,7 +638,13 @@ function App() {
             </aside>
             <main>
               <div className="bar">
-                <button className="mobile" onClick={() => S(true)}>
+                <button
+                  className="mobile"
+                  aria-controls="workspace-menu"
+                  aria-expanded={side}
+                  aria-label="Open navigation"
+                  onClick={() => S(true)}
+                >
                   <Menu />
                 </button>
                 <span className="wide">{o.name}</span>
@@ -602,7 +684,7 @@ function App() {
                   {dark ? <Sun /> : <Moon />}
                 </button>
                 <button className="soft wide" onClick={() => go("Vidur")}>
-                  <Sparkles /> Ask Vidur
+                  <VidurMark /> Ask Vidur
                 </button>
               </div>
               <div className="inside">
@@ -732,12 +814,12 @@ function App() {
                   <Ask key={o.id + user + o.rev} ms={ms} open={open} />
                 )}
                 {page === "Handover" && (
-                  <div className="card">
-                    <pre>{report}</pre>
-                    <button onClick={() => word(o.name, report)}>
-                      Export DOCX
-                    </button>
-                  </div>
+                  <Handover
+                    hist={hist}
+                    tasks={tasks}
+                    open={open}
+                    download={() => word(o.name, report)}
+                  />
                 )}
                 {page === "Members" && (
                   <>
