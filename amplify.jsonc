@@ -1,0 +1,13 @@
+{
+  "name": "manent",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx adapter-nodejs build --entrypoint cloud.mjs --route /api --static-dir dist",
+    "output_directory": ".amplify"
+  },
+  "backend": {}
+}

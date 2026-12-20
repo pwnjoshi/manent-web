@@ -1,0 +1,21 @@
+import fs from "node:fs"
+const read=f=>fs.readFileSync(f,"utf8")
+const tests=[["IN1009","film/new/","studio","web",1256.38],["EN2006a","film/","after",null,3525.53]]
+const all=tests.map(([id,path,studio,web,duration])=>{
+const scores=JSON.parse(read(path+"scores.json"))
+const time=JSON.parse(read("film/cloud/"+id+".time"))
+const methods=[["Original", "before"],["Studio",studio],...(web?[["Enhanced web",web]]:[]),["Amazon Transcribe","aws"]]
+const results=methods.map(([label,k])=>({label,...scores[k],speakerMatch:100*scores[k].attributed/scores[k].matched}))
+return {id,duration,time,usd:Math.ceil(duration)*0.0001,results,lines:methods.map(([,k])=>read(path+k+".txt").trim().split(/\r?\n/))}})
+fs.writeFileSync("film/cloud/results.json",JSON.stringify(all.map(({lines,...data})=>data),null,2))
+fs.writeFileSync("film/cloud/Results.html",`<!doctype html><html lang="en"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Manent • Full cloud benchmark</title>
+<style>body{max-width:1120px;margin:4vw auto;padding:0 4vw;background:#f8f9ff;color:#272647;font:16px/1.55 system-ui}header{color:#5046bf;font-weight:bold;letter-spacing:.14em}h1{font-size:clamp(28px,4vw,50px);letter-spacing:-.04em;margin:.3em 0}table{width:100%;text-align:right;border-collapse:collapse;background:white;white-space:nowrap}section{overflow:auto}td,th{padding:10px;border-bottom:1px solid #eef}td:first-child,th:first-child{text-align:left}tr:last-child{background:#e4e3ff;color:#403295;font-weight:bold}audio,input{width:100%;accent-color:#4944ba}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px}button,select{font:inherit;padding:10px;background:white;border:none;border-radius:8px;cursor:pointer;color:inherit}button{display:block;width:100%;font-size:14px;text-align:left;margin:4px 0}button:hover{background:#e4e3ff}small{display:block;margin:16px 0;color:#555572}</style>
+<header>MANENT / FULL RECORDINGS</header><h1>What did the cloud hear?</h1>
+<select aria-label="Meeting"><option>IN1009 · 20m 56s</option><option>EN2006a · 58m 46s</option></select>
+<p id="metrics"></p><section><table></table></section><small>Speaker match uses correctly recognized words and a single best mapping over the recording, with a 20-second tolerance. The original model resets labels every minute. Original ran on native ONNX. Studio ran on desktop. Enhanced web was measured on IN1009 only. Human annotations were used for scoring only. Prices use the AWS US East standard rate before credits and ancillary fees.</small>
+<audio controls></audio><p>Minute <b id="minute"></b> · Select a passage to play the recording</p><input aria-label="Minute" type=range min=0 value=0><main></main>
+<small>Source <a href="https://groups.inf.ed.ac.uk/ami/corpus/signals.shtml">AMI Meeting Corpus</a> · Mixed headset MP3, four speakers. All cloud results shown are from Amazon Transcribe.</small>
+<script>const data=${JSON.stringify(all).replaceAll("<","\\u003c")},q=x=>document.querySelector(x),a=q("audio"),m=q("select"),n=q("input")
+function render(){const d=data[m.selectedIndex];q("#minute").textContent=n.value;q("main").replaceChildren();d.lines.forEach((lines,i)=>{const col=document.createElement("div");col.textContent=d.results[i].label;q("main").append(col);for(const line of lines){const t=line.split("]")[0].slice(1).split(":").reduce((p,x)=>p*60+Number(x),0);if(Math.floor(t/60)!=n.value)continue;const b=document.createElement("button");b.textContent=line;b.onclick=()=>{a.currentTime=t;a.play()};col.append(b)}})}
+function change(){const d=data[m.selectedIndex];n.value=0;n.max=Math.floor(d.duration/60);a.src=m.selectedIndex?"../full.mp3":"../new/full.mp3";q("#metrics").textContent="AWS · "+d.time.wall.toFixed(1)+" s end to end · "+d.time.upload.toFixed(1)+" s upload · "+d.time.engine.toFixed(1)+" s recognition · $"+d.usd.toFixed(3)+" estimated";q("table").innerHTML="<tr><th>Method</th><th>Word error</th><th>Missed</th><th>Replaced</th><th>Added</th><th>Speaker match</th></tr>"+d.results.map(r=>"<tr>"+[r.label,r.WER.toFixed(2)+"%",r.deletions,r.substitutions,r.insertions,r.speakerMatch.toFixed(1)+"%"].map(x=>"<td>"+x+"</td>").join("")+"</tr>").join("");render()}
+n.oninput=render;m.onchange=change;change()</script></html>`)
