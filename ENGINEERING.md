@@ -33,3 +33,9 @@ See [provider setup](CONNECTORS.md) before attempting Meet or Zoom. Those integr
 ## What to measure next
 
 Use consented meetings with independent reference transcripts. Score amount, owner and due-date mistakes separately from word error rate. Measure false alarms and review time against manual review on the same material. Report model, language, speaker count, hardware, elapsed time and cost. An authored demonstration cannot establish those outcomes.
+
+## Local review update · December 21
+
+The refreshed guest build has a phone navigation bar, a wrapping meeting section grid and an explicit source selection for Vidur. Run node phone.test.mjs and node citation.test.mjs with the local preview URL as the last argument. These checks expect the local changes. The public guest link still points at the earlier build.
+
+In the signed-in workflow a secretary can submit a revision for review before verification. The chair can request changes immediately. For approval the secretary must record an evidence note and confirm each outstanding flag. The server binds that verification to the submitted revision, invalidates it on return and requires a different president to approve. Reviewers should return old pending drafts that predate revision identifiers. Only the supported fictional training case skips the note. The server validates who recorded the review and which version it covers. It cannot determine whether a person's explanation is true.

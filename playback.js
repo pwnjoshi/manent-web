@@ -1,5 +1,9 @@
 // Only one piece of evidence may play, including across React route changes.
 // Detached HTML audio can otherwise keep playing until the file ends.
+export function pauseEvidence() {
+  document.querySelectorAll("audio").forEach((clip) => clip.pause());
+}
+
 export function managePlayback() {
   let current;
   const stop = () => {

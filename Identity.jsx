@@ -97,7 +97,7 @@ export function Handover({ hist, tasks, open, download }) {
           <input
             type="search"
             aria-label="Search published minutes"
-            placeholder="Search decisions or meeting titles"
+            placeholder="Search published minutes"
             value={filter}
             onChange={(e) => set(e.target.value)}
           />

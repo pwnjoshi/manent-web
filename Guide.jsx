@@ -1,3 +1,4 @@
+import { needsVerification, validVerification } from "./state";
 import { Replay } from "./Investigation";
 import { CalendarFile } from "./more";
 import React, { useState, useEffect, useRef } from "react";
@@ -118,7 +119,7 @@ export function Home({ ms, edit, admin, go, open, listing, user }) {
   return (
     <div className="simpleHome">
       <div className="row between">
-        <h2>Meetings</h2>
+        <h2>Home</h2>
         {edit && (
           <button className="primary" onClick={() => go("New meeting")}>
             <Plus /> New meeting
@@ -227,6 +228,10 @@ export function Guide({
   const item = draft && available && d.trim() && pending[0],
     ref = item?.ref || item?.evidence?.[0];
   const canApprove = admin && m.author !== user;
+  const [verification, setVerification] = useState("");
+  const [resolved, resolve] = useState([]);
+  const requiresNote = review && needsVerification(m) && !m.attestation;
+  const secretary = o.members[user] === "Secretary";
   const unresolved =
     review &&
     canApprove &&
@@ -273,7 +278,7 @@ export function Guide({
         ? [d, text].join("\n")
         : d.replace(item.claim, () => text);
     change("correct", { draft: next, claim: item.claim }, () =>
-      say("Change saved"),
+      say(demo ? "Practice draft updated" : "Change saved"),
     );
   }
   const list = lines(d);
@@ -649,7 +654,7 @@ export function Guide({
           </form>
         ) : (
           <>
-            {review && !canApprove && (
+            {review && !canApprove && !(requiresNote && secretary) && (
               <p>
                 {demo
                   ? "Try the president’s side of this demo."
@@ -717,6 +722,81 @@ export function Guide({
                         : ""}
                 </small>
               ))}
+            {review && m.attestation && (
+              <div className="verificationNote">
+                <strong>Verified by {m.attestation.by}</strong>
+                <span>{m.attestation.verification}</span>
+              </div>
+            )}
+            {requiresNote &&
+              !requested &&
+              (secretary && m.reviewId ? (
+                <div className="verificationNote">
+                  <strong>Verify this revision</strong>
+                  <small>
+                    Check the amounts, owners and dates against your evidence.
+                    If a line is wrong, ask the chair to return the draft.
+                  </small>
+                  {pending.map((line, i) => (
+                    <label key={i} className="confirmedLine">
+                      <input
+                        type="checkbox"
+                        checked={!!resolved[i]}
+                        onChange={(e) => {
+                          const next = [...resolved];
+                          next[i] = e.target.checked;
+                          resolve(next);
+                        }}
+                      />
+                      <span>
+                        I verified “{line.claim}”
+                        <small>
+                          {line.status} ·{" "}
+                          {line.ref || "Check the original source"}
+                        </small>
+                      </span>
+                    </label>
+                  ))}
+                  <label>
+                    Verification note
+                    <textarea
+                      value={verification}
+                      minLength={10}
+                      maxLength={500}
+                      aria-label="Verification note"
+                      placeholder="What did you check? Include timestamps or explain how flags were resolved."
+                      onChange={(e) => setVerification(e.target.value)}
+                    />
+                  </label>
+                  <small>
+                    10–500 characters · Saved with this revision. Omit private
+                    details.
+                  </small>
+                  <button
+                    className="primary"
+                    disabled={
+                      busy ||
+                      !validVerification(verification) ||
+                      pending.some((_, i) => !resolved[i])
+                    }
+                    onClick={() =>
+                      change("attest", {
+                        reviewId: m.reviewId,
+                        verification,
+                        resolved: pending.map((x) => x.claim),
+                      })
+                    }
+                  >
+                    Confirm verification
+                  </button>
+                </div>
+              ) : (
+                <p>
+                  {m.reviewId
+                    ? "The secretary must verify this revision before approval."
+                    : "Return this older draft for a new verification."}
+                </p>
+              ))}
             {requested && (
               <textarea
                 placeholder="What should change?"
@@ -761,7 +841,7 @@ export function Guide({
                     </button>
                     <button
                       className="primary"
-                      disabled={busy}
+                      disabled={busy || requiresNote}
                       onClick={() => change("approve")}
                     >
                       Approve revision <Check />

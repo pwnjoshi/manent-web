@@ -14,11 +14,18 @@ export function Investigation({ demo }) {
     player = useRef(),
     [reveal, set] = useState(false),
     [read, show] = useState(false);
+  React.useLayoutEffect(() => {
+    if (!reveal) return;
+    const result = box.current.querySelector('[role="status"]');
+    result?.querySelector("button")?.focus({ preventScroll: true });
+    result?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [reveal]);
   const open = () => {
     document.querySelectorAll("audio").forEach((a) => a.pause());
     set(false);
     show(false);
     box.current.showModal();
+    box.current.scrollTop = 0;
     player.current.currentTime = 14;
     player.current.play().catch(() => show(true));
   };

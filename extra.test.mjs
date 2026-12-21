@@ -88,11 +88,23 @@ test("published record survives a private edit and is separate from the new draf
   apply(o, "s", { op: "create", data: m });
   for (const [who, op] of [
     ["s", "submit"],
+    ["s", "attest"],
     ["p", "approve"],
     ["p", "publish"],
     ["s", "revise"],
   ])
-    apply(o, who, { op, id: m.id });
+    apply(o, who, {
+      op,
+      id: m.id,
+      data:
+        op === "attest"
+          ? {
+              verification: "Confirmed separately with the treasurer.",
+              reviewId: m.reviewId,
+              resolved: [old.split("\n")[0]],
+            }
+          : undefined,
+    });
   apply(o, "s", {
     op: "save",
     id: m.id,

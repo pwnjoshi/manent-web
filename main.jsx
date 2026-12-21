@@ -92,7 +92,7 @@ import Front from "./Front";
 import "./workspace.css";
 import { RailIcon, VidurMark, Handover } from "./Identity";
 import "./rail.css";
-import { managePlayback } from "./playback";
+import { managePlayback, pauseEvidence } from "./playback";
 function Landing(props) {
   return <Front {...props} Logo={Logo} />;
 }
@@ -195,6 +195,7 @@ function App() {
     [demo, D] = use(false),
     [mid, M] = use(""),
     [tab, T] = use("MinuteProof"),
+    [citation, cite] = use(""),
     [msg, F] = use(""),
     [dark, H] = use(false),
     [side, S] = use(false),
@@ -202,7 +203,10 @@ function App() {
     [q, A] = use(""),
     [busy, L] = use(false);
   effect(() => {
-    if (__URL__ && location.hash === "#workspace")
+    if (
+      import.meta.env.VITE_GUEST_ONLY !== "true" &&
+      location.hash === "#workspace"
+    )
       api({ op: "me" })
         .then((r) => {
           if (r.who && location.hash === "#workspace") {
@@ -239,15 +243,32 @@ function App() {
     document.querySelector('[aria-label="Close navigation"]')?.focus();
     return () => document.removeEventListener("keydown", close);
   }, [side]);
+  function showMenu() {
+    pauseEvidence();
+    S(true);
+  }
+  effect(() => {
+    if (!side) return;
+    const compact = window.matchMedia("(max-width: 850px)");
+    const reset = () => {
+      if (!compact.matches) S(false);
+    };
+    compact.addEventListener("change", reset);
+    return () => compact.removeEventListener("change", reset);
+  }, [side]);
   function go(n) {
+    pauseEvidence();
+    clearTimeout(timer.current);
+    F("");
     if (n === "landing") history.replaceState(null, "", location.pathname);
     P(n);
     S(false);
     Q("");
     A("");
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function open(x, t = "Guide") {
+  function open(x, t = "Guide", source = "") {
+    cite(t === "Transcript" && !x.restricted ? source : "");
     M(x.id);
     T(x.restricted ? "Minutes" : t);
     go("Meeting");
@@ -636,14 +657,14 @@ function App() {
                 {demo ? "Exit demo" : "Sign out"}
               </button>
             </aside>
-            <main>
+            <main inert={side}>
               <div className="bar">
                 <button
                   className="mobile"
                   aria-controls="workspace-menu"
                   aria-expanded={side}
                   aria-label="Open navigation"
-                  onClick={() => S(true)}
+                  onClick={showMenu}
                 >
                   <Menu />
                 </button>
@@ -711,7 +732,9 @@ function App() {
                 {page === "Calendar" && <Month ms={ms} open={open} />}
                 {["Meetings", "Calendar"].includes(page) && (
                   <>
+                    {page === "Calendar" && <h3>All meetings · All dates</h3>}
                     <input
+                      aria-label="Search meetings or dates"
                       placeholder="Search meetings or dates"
                       value={query}
                       onChange={(e) => Q(e.target.value)}
@@ -719,7 +742,7 @@ function App() {
                     {listing(
                       page === "Calendar"
                         ? [...filtered].sort((a, b) =>
-                            a.date.localeCompare(b.date),
+                            b.date.localeCompare(a.date),
                           )
                         : filtered,
                     )}
@@ -743,6 +766,7 @@ function App() {
                   (m ? (
                     <Review
                       key={m.id + o.rev + user}
+                      citation={citation}
                       {...{
                         m,
                         o,
@@ -915,6 +939,47 @@ function App() {
                   </>
                 )}
               </div>
+              <nav className="phoneDock" aria-label="Quick navigation">
+                {navs
+                  .filter(([n]) =>
+                    ["Meetings", "Calendar", "Tasks", "Vidur"].includes(n),
+                  )
+                  .map(([n, I]) => (
+                    <button
+                      key={n}
+                      aria-label={"Go to " + n}
+                      aria-current={
+                        page === n || (n === "Meetings" && page === "Meeting")
+                          ? "page"
+                          : undefined
+                      }
+                      onClick={() => go(n)}
+                    >
+                      <RailIcon name={n} fallback={I} />
+                      {n}
+                    </button>
+                  ))}
+                <button
+                  aria-label="All workspace tools"
+                  aria-current={
+                    ![
+                      "Meeting",
+                      "Meetings",
+                      "Calendar",
+                      "Tasks",
+                      "Vidur",
+                    ].includes(page)
+                      ? "page"
+                      : undefined
+                  }
+                  aria-controls="workspace-menu"
+                  aria-expanded={side}
+                  onClick={showMenu}
+                >
+                  <Menu />
+                  More
+                </button>
+              </nav>
             </main>
           </div>
         )
@@ -923,6 +988,7 @@ function App() {
   );
 }
 function Review({
+  citation,
   m,
   o,
   edit,
@@ -985,6 +1051,15 @@ function Review({
       if (url) URL.revokeObjectURL(url);
     };
   }, [m.id, o.id]);
+  const selectedLine = tab === "Transcript" && citation ? citation : f?.ref;
+  React.useLayoutEffect(() => {
+    if (tab !== "Transcript" || !citation) return;
+    const target = document.querySelector(".inside .quote.hit");
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }, [citation, tab]);
   function play(x) {
     const time = x.match(/^\[(?:(\d+):)?(\d+):(\d+)/),
       a = $("player");
@@ -1024,7 +1099,8 @@ function Review({
     );
   const evidence = (x) => (
     <button
-      className={"quote " + (f?.ref === x ? "hit" : "")}
+      className={"quote " + (selectedLine === x ? "hit" : "")}
+      aria-current={selectedLine === x ? "true" : undefined}
       key={x}
       onClick={() => play(x)}
     >
@@ -1075,9 +1151,13 @@ function Review({
               <button
                 className="primary"
                 disabled={m.author === user}
-                onClick={() => change("approve")}
+                onClick={() => {
+                  pauseEvidence();
+                  T("Guide");
+                  window.scrollTo({ top: 0, behavior: "instant" });
+                }}
               >
-                Approve revision
+                Review before approval
               </button>
             </div>
           ) : demo ? (
@@ -1131,7 +1211,11 @@ function Review({
           </details>
         )}
       </div>
-      <div className="tabs">
+      <div
+        className="tabs meetingTabs"
+        role="group"
+        aria-label="Meeting sections"
+      >
         {(m.restricted
           ? ["Minutes", "Tasks"]
           : [
@@ -1145,7 +1229,16 @@ function Review({
         ).map((x) => (
           <button
             className={tab === x ? "selected" : ""}
-            onClick={() => T(x)}
+            aria-pressed={tab === x}
+            onClick={(event) => {
+              pauseEvidence();
+              if (window.matchMedia("(max-width: 850px)").matches)
+                event.currentTarget.parentElement.scrollIntoView({
+                  block: "start",
+                  behavior: "instant",
+                });
+              T(x);
+            }}
             key={x}
           >
             {x}
@@ -1185,8 +1278,10 @@ function Review({
           <div className="row between wrap">
             <h3>Claim review</h3>
             <small>
-              Human review required ·{" "}
-              {findings.filter((x) => x.status === "Supported").length} of{" "}
+              {["Published", "Approved"].includes(m.stage)
+                ? m.stage
+                : "Human review required"}{" "}
+              · {findings.filter((x) => x.status === "Supported").length} of{" "}
               {findings.length} claims supported
             </small>
           </div>
@@ -1397,13 +1492,31 @@ function Review({
           )}
           {m.versions.map((v, i) => (
             <div key={i} className="card">
-              Approved by {v.by} · {v.date}
+              Approved by {v.by} ·{" "}
+              <time dateTime={v.date}>
+                {new Date(v.date).toLocaleString("en-IN", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+              {v.verification && (
+                <p>
+                  <strong>Verified by {v.verifiedBy || v.by}</strong> ·{" "}
+                  {v.verification}
+                </p>
+              )}
               <pre>{v.draft}</pre>
             </div>
           ))}
           {m.audit.map((a, i) => (
             <p key={i}>
-              {a.date} · {a.by} · {a.op} {a.note}
+              <time dateTime={a.date}>
+                {new Date(a.date).toLocaleString("en-IN", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>{" "}
+              · {a.by} · {a.op} {a.note}
             </p>
           ))}
         </>

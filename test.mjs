@@ -28,6 +28,21 @@ test("approval separation and private access", () => {
   assert.equal(view(o, "g").meetings.length, 0);
   apply(o, "s", { id, op: "submit" });
   assert.throws(() => apply(o, "s", { id, op: "approve" }));
+  assert.throws(
+    () => apply(o, "p", { id, op: "approve" }),
+    /Secretary verification required/,
+  );
+  const data = {
+    reviewId: m.reviewId,
+    verification: "Confirmed separately with the chair.",
+    resolved: [],
+  };
+  assert.throws(
+    () => apply(o, "s", { op: "attest", id, data }),
+    /flagged line/,
+  );
+  data.resolved = [example.split("\n")[0]];
+  apply(o, "s", { op: "attest", id, data });
   apply(o, "p", { id, op: "approve" });
   apply(o, "p", { id, op: "publish" });
   assert.equal(m.versions.length, 1);
@@ -35,4 +50,51 @@ test("approval separation and private access", () => {
   apply(o, "p", { id, op: "purge" });
   assert.equal(m.t, "");
   assert.equal(m.versions[0].draft, example);
+});
+test("Real minutes require a fresh verification note for each approved revision", () => {
+  const o = create("Club", "chair");
+  o.members.s = "Secretary";
+  const m = {
+    ...sample()[0],
+    sample: false,
+    consent: true,
+    draft: minutes(script),
+  };
+  const act = (who, op, data) => apply(o, who, { op, id: m.id, data });
+  act("s", "create", m);
+  act("s", "submit");
+  const note = "At 00:14 the chair confirms the lower amount.";
+  const first = { verification: note, resolved: [], reviewId: m.reviewId };
+  for (const verification of [undefined, "    ", "OK", "a".repeat(501)])
+    assert.throws(
+      () => act("s", "attest", { ...first, verification }),
+      /Document what you verified/,
+    );
+  assert.throws(() => act("chair", "attest", first), /secretary/);
+  assert.throws(
+    () => act("chair", "approve", first),
+    /Secretary verification required/,
+  );
+  act("s", "attest", first);
+  act("chair", "return", "Review again");
+  act("s", "save", { draft: m.draft + " ", t: m.t });
+  act("s", "submit");
+  assert.throws(() => act("s", "attest", first), /Review changed/);
+  assert.throws(
+    () => act("chair", "approve"),
+    /Secretary verification required/,
+  );
+  act("s", "attest", { ...first, reviewId: m.reviewId });
+  assert.throws(() => act("s", "approve"));
+  act("chair", "approve");
+  assert.equal(m.versions[0].verification, note);
+  assert.equal(m.versions[0].verifiedBy, "s");
+  act("chair", "publish");
+  act("s", "revise");
+  act("s", "submit");
+  assert.throws(
+    () => act("chair", "approve"),
+    /Secretary verification required/,
+  );
+  assert.equal(m.versions.length, 1);
 });

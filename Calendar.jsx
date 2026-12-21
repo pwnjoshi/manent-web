@@ -18,7 +18,7 @@ export default function Month({ ms, open }) {
   return (
     <div className="month">
       <div className="row between">
-        <h3>
+        <h3 aria-live="polite">
           {date.toLocaleDateString("en-IN", { month: "long", year: "numeric" })}
         </h3>
         <div className="row">
@@ -74,6 +74,11 @@ export default function Month({ ms, open }) {
                         key={k}
                         className={x.task ? "due" : ""}
                         title={x.text}
+                        aria-label={
+                          iso +
+                          (x.task ? " · Due · " : " · Meeting · ") +
+                          x.text
+                        }
                         onClick={() => open(x.m, x.task ? "Tasks" : "Minutes")}
                       >
                         {x.text}

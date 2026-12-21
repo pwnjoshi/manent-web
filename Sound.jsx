@@ -18,7 +18,7 @@ export default function Sound({ src }) {
     [rate, R] = useState(1),
     [err, E] = useState("");
   return (
-    <div className="sound">
+    <div className={paused ? "sound" : "sound playing"}>
       <audio
         id="player"
         ref={player}

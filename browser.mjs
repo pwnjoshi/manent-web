@@ -21,7 +21,10 @@ try {
   await p.screenshot({ path: "review.png" });
   await p.locator(".hit").first().click();
   await p.waitForTimeout(400);
-  const time = await p.locator("audio").evaluate((a) => a.currentTime);
+  const time = await p
+    .locator(".clip audio")
+    .first()
+    .evaluate((a) => a.currentTime);
   console.log("audio", time);
   if (time < 14 || time > 16) throw Error("Evidence playback at " + time);
   for (const t of [
@@ -35,7 +38,7 @@ try {
   await p.fill("#due", "2027-01-10");
   await click("Assign task");
   await click("View handover");
-  if (!(await p.locator("pre").innerText()).includes("₹18,000"))
+  if (!(await p.locator(".transfer").innerText()).includes("₹18,000"))
     throw Error("handover");
   console.log("handover ok");
   await p.setViewportSize({ width: 390, height: 844 });

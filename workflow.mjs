@@ -96,7 +96,21 @@ try {
   await act(sec, "submit");
   const bad = await sec.api({ ...media, op: "approve", rev: o.rev });
   assert(bad.error);
+  const missingNote = await president.api({
+    ...media,
+    op: "approve",
+    rev: o.rev,
+  });
+  assert.match(missingNote.error, /Secretary verification required/);
+  const verification = "Checked amount against chair confirmation at 00:14.";
+  await act(sec, "attest", {
+    verification,
+    reviewId: o.meetings[0].reviewId,
+    resolved: [],
+  });
   await act(president, "approve");
+  assert.equal(o.meetings[0].versions.at(-1).verification, verification);
+  console.log("Blocked undocumented approval and retained the reviewer note");
   await act(president, "publish");
   await act(president, "assign", {
     owner: sec.email,

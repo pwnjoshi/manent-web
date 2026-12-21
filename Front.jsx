@@ -159,11 +159,23 @@ export default function Front({ demo, auth, Logo }) {
           <a href="#top" aria-label="Manent home">
             <Logo />
           </a>
-          <nav className={menu ? "opened" : ""} onClick={() => M(false)}>
+          <nav
+            id="site-links"
+            className={menu ? "opened" : ""}
+            onClick={() => M(false)}
+          >
             <a href="#product">How it works</a>
             <a href="#vidur">Ask Vidur</a>
 
             <a href="#faq">FAQ</a>
+            {!guest && (
+              <button
+                className="plain compactLogin"
+                onClick={() => auth("login")}
+              >
+                Sign in
+              </button>
+            )}
           </nav>
           <div className="row">
             {!guest && (
@@ -176,6 +188,8 @@ export default function Front({ demo, auth, Logo }) {
             </button>
             <button
               aria-label="Menu"
+              aria-expanded={menu}
+              aria-controls="site-links"
               className="plain hamburger"
               onClick={() => M(!menu)}
             >

@@ -38,10 +38,14 @@ export function reply(ms, q, context = "") {
   const tasks = ms.flatMap((m) =>
     (m.tasks || [])
       .filter((a) => !a.done)
-      .map((a) => ({ m, x: a.title + " · " + a.owner + " · " + a.due })),
+      .map((a) => ({
+        m,
+        section: "Tasks",
+        x: a.title + " · " + a.owner + " · " + a.due,
+      })),
   );
   const matches = answer(
-    ms.map((m) => ({ ...m, t: m.t || m.draft || "" })),
+    ms.map((m) => ({ ...m, t: m.t || m.draft || "", minutesOnly: !m.t })),
     topic,
   );
   const published = ms.filter((m) => m.stage === "Published");
@@ -73,7 +77,11 @@ export function reply(ms, q, context = "") {
           m.stage === "Published"
             ? m.draft
             : [...decisions(m.t), ...actions(m.t)].join("\n"),
-        ).map((x) => ({ m, x })),
+        ).map((x) => ({
+          m,
+          x,
+          section: m.stage === "Published" ? "Minutes" : "Transcript",
+        })),
       )
       .slice(0, 8);
     return {
@@ -132,7 +140,7 @@ export function Assistant({ ms, open, compact }) {
         const rows = await (
           await import("./models")
         ).semantic(
-          ms.map((m) => ({ ...m, t: m.t || m.draft || "" })),
+          ms.map((m) => ({ ...m, t: m.t || m.draft || "", minutesOnly: !m.t })),
           text,
         );
         result = {
@@ -271,7 +279,7 @@ export function Assistant({ ms, open, compact }) {
           <article key={i}>
             <h3>{h.q}</h3>
             <pre>{h.body}</pre>
-            {h.refs.map(({ m, x }, j) => (
+            {h.refs.map(({ m, x, section }, j) => (
               <div className="source" key={j}>
                 <small>
                   [{j + 1}] {m.title} · {m.date} · {m.stage}
@@ -281,7 +289,13 @@ export function Assistant({ ms, open, compact }) {
                   <button
                     type="button"
                     onClick={() =>
-                      open(m, m.restricted ? "Minutes" : "Transcript")
+                      open(
+                        m,
+                        m.restricted || m.minutesOnly
+                          ? "Minutes"
+                          : section || "Transcript",
+                        x,
+                      )
                     }
                   >
                     Open source <ArrowRight />

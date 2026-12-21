@@ -1,4 +1,4 @@
-const key = "manent-shell-10";
+const key = "manent-shell-11";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches

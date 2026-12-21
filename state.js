@@ -1,4 +1,16 @@
-import { uid, roles, lines } from "./logic.js";
+import { uid, roles, lines, verify } from "./logic.js";
+
+// Only the fully supported, authored training case can skip manual documentation.
+export function needsVerification(m) {
+  if (!m.sample || m.kept?.length || !m.t) return true;
+  const checks = verify(m.t, m.draft);
+  return !checks.length || checks.some((x) => x.status !== "Supported");
+}
+export function validVerification(note) {
+  return (
+    typeof note === "string" && note.trim().length >= 10 && note.length <= 500
+  );
+}
 export function create(name, who) {
   return {
     id: uid(),
@@ -121,6 +133,8 @@ export function apply(o, who, { op, id, data: d }) {
       "Scheduled meetings cannot include recording evidence",
     );
     delete d.official;
+    delete d.reviewId;
+    delete d.attestation;
     delete d.undo;
     d.kept = [];
     d.notes = [];
@@ -218,11 +232,46 @@ export function apply(o, who, { op, id, data: d }) {
             "Write minutes first",
           );
           m.stage = "Review";
+          m.reviewId = uid();
+          delete m.attestation;
           delete m.undo;
           m.author = who;
           break;
+        case "attest": {
+          check(
+            role === "Secretary" && m.stage === "Review" && !m.attestation,
+            "Only a secretary can verify a pending revision",
+          );
+          check(
+            m.reviewId && d?.reviewId === m.reviewId,
+            "Review changed. Verify the current revision.",
+          );
+          check(
+            validVerification(d.verification),
+            "Document what you verified before approval",
+          );
+          const flags = verify(m.t, m.draft).filter(
+            (x) => x.status !== "Supported",
+          );
+          check(
+            Array.isArray(d.resolved) &&
+              flags.length === d.resolved.length &&
+              flags.every((x, i) => d.resolved[i] === x.claim),
+            "Resolve each flagged line before verification",
+          );
+          m.attestation = {
+            reviewId: m.reviewId,
+            by: who,
+            date,
+            verification: d.verification.trim(),
+            resolved: flags.length,
+          };
+          break;
+        }
         case "return":
           check(admin && m.stage === "Review");
+          delete m.attestation;
+          delete m.reviewId;
           m.stage = "Draft";
           m.kept = [];
           entry.note = d;
@@ -232,7 +281,25 @@ export function apply(o, who, { op, id, data: d }) {
             admin && m.stage === "Review" && m.author !== who,
             "A different president must approve this revision",
           );
-          m.versions.push({ draft: m.draft, by: who, date });
+          if (needsVerification(m)) {
+            const v = m.attestation;
+            check(
+              v && v.by !== who && m.reviewId && v.reviewId === m.reviewId,
+              "Secretary verification required for this revision",
+            );
+            m.versions.push({
+              draft: m.draft,
+              by: who,
+              date,
+              verification: v.verification,
+              verifiedBy: v.by,
+              verifiedAt: v.date,
+              reviewId: v.reviewId,
+              resolved: v.resolved,
+            });
+          } else m.versions.push({ draft: m.draft, by: who, date });
+          delete m.attestation;
+          delete m.reviewId;
           m.stage = "Approved";
           break;
         case "publish":
