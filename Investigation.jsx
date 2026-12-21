@@ -15,7 +15,7 @@ export function Investigation({ demo }) {
     [reveal, set] = useState(false),
     [read, show] = useState(false);
   const open = () => {
-    document.querySelectorAll("audio").forEach(a=>a.pause());
+    document.querySelectorAll("audio").forEach((a) => a.pause());
     set(false);
     show(false);
     box.current.showModal();
@@ -45,10 +45,10 @@ export function Investigation({ demo }) {
         <h2 id="question">What did the committee approve?</h2>
         <p>
           The draft says <b>₹25,000</b> for marketing. Check it against the
-          chair’s words.
+          recording.
         </p>
         <div className="excerpt">
-          <strong>00:14　 Meera · Chair</strong>
+          <strong>00:14　 Meera · President</strong>
           <audio
             controls
             ref={player}
@@ -93,14 +93,27 @@ export function Investigation({ demo }) {
                 : "₹25,000 was the proposal."}
             </h3>
             <p>
-              <b>Vidur</b> · {turns[2].text} The draft is ₹7,000 too high.
+              <b>Vidur · 00:14</b>　{turns[2].text} The draft is ₹7,000 too
+              high.
             </p>
-            <button className="ink" onClick={() => {player.current.pause();demo(true)}}>
+            <button
+              className="ink"
+              onClick={() => {
+                player.current.pause();
+                demo(true);
+              }}
+            >
               Use ₹18,000 and continue <ArrowRight />
             </button>
           </div>
         )}
-        <button className="caseLink" onClick={() => {player.current.pause();demo()}}>
+        <button
+          className="caseLink"
+          onClick={() => {
+            player.current.pause();
+            demo();
+          }}
+        >
           Review the draft myself
         </button>
         <small>Fictional example · Synthetic voices · No sign-in</small>

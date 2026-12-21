@@ -227,7 +227,7 @@ svg.vidurMark {
     grid-template-columns: 1fr;
   }
   .handoffGrid section + section {
-    grid-row: 1;
+    grid-row: auto;
   }
   .handoffGrid article.card {
     padding: 16px;
@@ -261,5 +261,46 @@ svg.vidurMark {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+.month .monthAgenda b {
+  flex: 0 0 40px;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  text-align: center;
+}
+.month .monthAgenda span {
+  min-width: 0;
+}
+.handoffTrace {
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.handoffTrace summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--violet);
+  font-weight: 650;
+}
+.handoffTrace .clip {
+  max-width: 100%;
+}
+.handoffHead .caseLink {
+  display: inline-flex;
+  color: var(--violet);
+  padding: 0;
+}
+#handover-tasks {
+  scroll-margin-top: 80px;
+}
+@media (max-width: 900px) {
+  .handoffGrid {
+    display: flex;
+    flex-direction: column;
+  }
+  .handoffGrid section {
+    max-width: 100%;
   }
 }

@@ -54,10 +54,10 @@ export function Listen({ src, line, end, context = false }) {
     [on, S] = useState(false),
     [time, T] = useState(0),
     [err, E] = useState("");
-  React.useLayoutEffect(()=>{
-    const clip=ref.current;
-    return ()=>clip?.pause();
-  },[src,line,end,context]);
+  React.useLayoutEffect(() => {
+    const clip = ref.current;
+    return () => clip?.pause();
+  }, [src, line, end, context]);
   const stampStart =
     stamp(line)
       ?.split(":")
@@ -607,7 +607,20 @@ export function Guide({
               </label>
               <label>
                 Due date
-                <input name="due" type="date" id="due" required />
+                <input
+                  name="due"
+                  type="date"
+                  id="due"
+                  defaultValue={
+                    demo &&
+                    m.sample &&
+                    m.date === "2026-12-10" &&
+                    suggested?.includes("Friday")
+                      ? "2026-12-11"
+                      : ""
+                  }
+                  required
+                />
               </label>
             </div>
             {!demo &&

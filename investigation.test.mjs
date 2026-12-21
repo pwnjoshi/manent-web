@@ -1,4 +1,6 @@
 import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+mkdirSync("film/cut", { recursive: true });
 import assert from "node:assert/strict";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
@@ -52,7 +54,7 @@ try {
       await click(name);
       await shot(id);
     }
-    await p.fill("#due", "2027-01-07");
+    assert.equal(await p.inputValue("#due"), "2026-12-11");
     await shot("due");
     await click("Assign task");
     await shot("task");
@@ -61,6 +63,14 @@ try {
     const text = await p.locator(".transfer").innerText();
     assert.match(text, /18,000/);
     assert.doesNotMatch(text, /25,000/);
+    await p.getByText("Hear the decision · 00:14").click();
+    await click("Play evidence");
+    await p.waitForFunction(
+      () => document.querySelector(".handoffTrace audio").currentTime >= 14,
+    );
+    await shot("proof");
+    await click("View transcript");
+    await p.getByPlaceholder("Search the transcript").waitFor();
     assert.deepEqual(errors, []);
     console.log(width, "passed", text.substring(0, 250));
     if (width === 1440) {

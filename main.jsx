@@ -92,7 +92,7 @@ import Front from "./Front";
 import "./workspace.css";
 import { RailIcon, VidurMark, Handover } from "./Identity";
 import "./rail.css";
-import {managePlayback} from "./playback";
+import { managePlayback } from "./playback";
 function Landing(props) {
   return <Front {...props} Logo={Logo} />;
 }

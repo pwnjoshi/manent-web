@@ -15,7 +15,8 @@ export function managePlayback() {
   const guard = () => {
     if (
       current &&
-      (!current.isConnected || current.closest("dialog:not([open]),[hidden]"))
+      (!current.isConnected ||
+        current.closest("dialog:not([open]),details:not([open]),[hidden]"))
     )
       stop();
   };

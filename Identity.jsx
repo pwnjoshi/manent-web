@@ -1,3 +1,5 @@
+import { verify } from "./logic";
+import { Listen } from "./Guide";
 import React, { useState } from "react";
 import { ArrowUpRight, FileText, CheckCircle2, Clock3 } from "lucide-react";
 export function VidurMark() {
@@ -47,6 +49,21 @@ export function RailIcon({ name, fallback: Icon }) {
     </svg>
   );
 }
+function SampleSource({ record }) {
+  if (!record.sample || record.restricted || record.expired || !record.t)
+    return null;
+  const supported = verify(record.t, record.draft).find(
+    (x) => x.status === "Supported" && x.ref?.startsWith("[00:14]"),
+  );
+  if (!supported) return null;
+  return (
+    <details className="trace handoffTrace">
+      <summary>Hear the decision · 00:14</summary>
+      <p>{supported.ref}</p>
+      <Listen src="/sample.mp3" line={supported.ref} end={21} />
+    </details>
+  );
+}
 export function Handover({ hist, tasks, open, download }) {
   const [filter, set] = useState("");
   const todo = tasks.filter((a) => !a.done);
@@ -58,7 +75,17 @@ export function Handover({ hist, tasks, open, download }) {
     <div className="transfer">
       <div className="handoffHead">
         <div>
-          <b>{hist.length} published meetings</b> · {todo.length} open tasks
+          <b>{hist.length} published meetings</b> ·{" "}
+          <button
+            className="caseLink"
+            onClick={() =>
+              document
+                .getElementById("handover-tasks")
+                ?.scrollIntoView({ block: "start" })
+            }
+          >
+            {todo.length} open tasks
+          </button>
         </div>
         <button className="soft" onClick={download}>
           Export DOCX
@@ -86,6 +113,7 @@ export function Handover({ hist, tasks, open, download }) {
                 .map((line, i) => (
                   <p key={i}>{line}</p>
                 ))}
+              <SampleSource record={x} />
               <div className="handoffLinks">
                 <button className="plain" onClick={() => open(x, "Minutes")}>
                   <FileText /> Open minutes
@@ -117,7 +145,7 @@ export function Handover({ hist, tasks, open, download }) {
             </p>
           )}
         </section>
-        <section>
+        <section id="handover-tasks">
           <h3>Still to do</h3>
           {!todo.length && <p>No open tasks.</p>}
           {todo.map((a) => (
