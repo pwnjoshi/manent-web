@@ -1,3 +1,5 @@
+import { mergeTranscript } from "./merge-transcript";
+import LocalFallback from "./LocalFallback";
 import { estimateSpeech, rupees, speechLimit } from "./speech-budget.js";
 import React, { useState, useEffect, useRef } from "react";
 import { compact, recover } from "./selective.js";
@@ -7,6 +9,8 @@ export default function CloudSpeech({
   transcript,
   api,
   org,
+  actor,
+  localStart,
   disabled,
   busy,
   done,
@@ -18,6 +22,7 @@ export default function CloudSpeech({
     [seconds, duration] = useState(0),
     [complete, finish] = useState(false);
   const [reserved, setReserved] = useState(0);
+  const [conflicts, review] = useState([]);
   const currentText = useRef(transcript);
   currentText.current = transcript;
   const cost = estimateSpeech(pack ? pack.seconds : seconds);
@@ -89,7 +94,9 @@ export default function CloudSpeech({
           (pack ? "selected gaps" : "this recording") +
           " to Amazon Transcribe in US East (Virginia). Estimated transcription charge " +
           amount +
-          ". Replace the transcript when complete?",
+          (pack
+            ? ". Apply updates to untouched lines and keep your edits?"
+            : ". Replace the transcript when complete?"),
       )
     )
       return;
@@ -102,11 +109,13 @@ export default function CloudSpeech({
           "wav",
         );
         const result = recover(base.items, response.items, pack.windows);
-        if (currentText.current !== originalText)
-          throw Error(
-            "Your transcript changed during processing. Your edits were preserved.",
-          );
-        done(result.text);
+        const merged = mergeTranscript(
+          base.text,
+          currentText.current,
+          result.text,
+        );
+        done(merged.text);
+        review(merged.conflicts);
         finish(true);
         stage(null);
         set(
@@ -172,65 +181,126 @@ export default function CloudSpeech({
     }
   }
   return (
-    <details className="hear">
-      <summary>Cloud transcription · Amazon Transcribe</summary>
-      <p>
-        Already have captions? Import VTT, SRT or text for no transcription
-        charge.
-      </p>
-      {!base && (
+    <>
+      {import.meta.env.VITE_LOCAL_SPEECH === "true" &&
+        !base &&
+        !complete &&
+        Number.isFinite(projected) &&
+        projected > speechLimit && (
+          <LocalFallback
+            audio={audio}
+            scope={JSON.stringify([org, actor])}
+            disabled={disabled || running}
+            transcript={transcript}
+            start={localStart}
+          />
+        )}
+      <details className="hear">
+        <summary>Cloud transcription · Amazon Transcribe</summary>
         <p>
-          English · Up to four speaker groups ·{" "}
-          {seconds
-            ? price(seconds) + " estimated for this recording"
-            : "Waiting for a reliable duration"}
+          Already have captions? Import VTT, SRT or text for no transcription
+          charge.
         </p>
-      )}
-      {pack && (
-        <p>
-          Optional check · {Math.ceil(pack.seconds)} seconds of possible missed
-          speech · {price(pack.seconds)} extra. New words need review and have
-          no automatic speaker names.
-        </p>
-      )}
-      <small>
-        Only presidents and secretaries can upload. Audio goes to AWS. Temporary
-        uploads expire after one day if retrieval fails. Estimates exclude
-        credits, taxes and storage.
-      </small>
-      {(!base || pack) && !complete && (
-        <p role="status">
-          {!Number.isFinite(projected)
-            ? "Cloud upload paused until duration is known. You can still import captions."
-            : projected > speechLimit
-              ? "Cloud upload blocked. Estimated " +
-                rupees(projected) +
-                " including this session’s checks. Use captions or on-device transcription."
-              : "Estimated speech total this session " +
-                rupees(projected) +
-                " of ₹30."}{" "}
-          ₹10 of the ₹40 target is set aside for other costs. Planning rate
-          ₹100/USD. Earlier attempts may also count.
-        </p>
-      )}
-      {(!base || pack) && !complete && (
-        <button
-          type="button"
-          disabled={
-            disabled ||
-            running ||
-            projected > speechLimit ||
-            !!(base && transcript !== base.text)
-          }
-          onClick={submit}
-        >
-          {pack ? "Check selected gaps" : "Transcribe in cloud"}
-        </button>
-      )}
-      {pack && base && transcript !== base.text && (
-        <small>Gap checking is disabled to protect your edits.</small>
-      )}
-      {msg && <p role="status">{msg}</p>}
-    </details>
+        {!base && (
+          <p>
+            English · Up to four speaker groups ·{" "}
+            {seconds
+              ? price(seconds) + " estimated for this recording"
+              : "Waiting for a reliable duration"}
+          </p>
+        )}
+        {pack && (
+          <p>
+            Optional check · {Math.ceil(pack.seconds)} seconds of possible
+            missed speech · {price(pack.seconds)} extra. New words need review
+            and have no automatic speaker names.
+          </p>
+        )}
+        <small>
+          Only presidents and secretaries can upload. Audio goes to AWS.
+          Temporary uploads expire after one day if retrieval fails. Estimates
+          exclude credits, taxes and storage.
+        </small>
+        {(!base || pack) && !complete && (
+          <p role="status">
+            {!Number.isFinite(projected)
+              ? "Cloud upload paused until duration is known. You can still import captions."
+              : projected > speechLimit
+                ? "Cloud upload blocked. Estimated " +
+                  rupees(projected) +
+                  " including this session’s checks. Use captions or on-device transcription."
+                : "Estimated speech total this session " +
+                  rupees(projected) +
+                  " of ₹30."}{" "}
+            ₹10 of the ₹40 target is set aside for other costs. Planning rate
+            ₹100/USD. Earlier attempts may also count.
+          </p>
+        )}
+        {(!base || pack) && !complete && (
+          <button
+            type="button"
+            disabled={disabled || running || projected > speechLimit}
+            onClick={submit}
+          >
+            {pack ? "Check selected gaps" : "Transcribe in cloud"}
+          </button>
+        )}
+        {pack && base && transcript !== base.text && (
+          <small>
+            Your edits will stay in place. Only unchanged timestamped lines can
+            update.
+          </small>
+        )}
+        {msg && <p role="status">{msg}</p>}
+        {!!conflicts.length && (
+          <section className="fallback">
+            <strong>{conflicts.length} suggestions held for review</strong>
+            <p>
+              Your transcript was kept where the wording or timing differed.
+              Compare each suggestion against the recording before editing.
+            </p>
+            {conflicts.slice(0, 4).map((c, i) => (
+              <article className="linkedClaim" key={i}>
+                {c.current && <p>Kept · {c.current}</p>}
+                <p>Suggestion · {c.proposal}</p>
+                <div className="row wrap">
+                  {c.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const player =
+                          document.getElementById("capture-recording");
+                        if (!player) return;
+                        player.currentTime = c.id
+                          .split(":")
+                          .reduce((a, b) => a * 60 + Number(b), 0);
+                        player.scrollIntoView({ block: "center" });
+                        player
+                          .play()
+                          .catch(() =>
+                            set(
+                              "Use the recording controls to play this passage.",
+                            ),
+                          );
+                      }}
+                    >
+                      Listen at {c.id}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      review((list) => list.filter((x) => x !== c))
+                    }
+                  >
+                    Keep current text
+                  </button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+      </details>
+    </>
   );
 }

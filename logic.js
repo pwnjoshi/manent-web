@@ -137,7 +137,7 @@ export const actions = (t) =>
         return false;
       return (
         /\b(assigned to|to follow up)\b/i.test(phrase) ||
-        /^(?:(?:I|we|[A-Z][\p{L}.'-]+(?: [A-Z][\p{L}.'-]+)?) (?:will|shall)|(?:I|[Ww]e)['’]ll) (?!be\b|have\b|just be\b)\S+\s+\S+/u.test(
+        /^(?:(?:I|we|Speaker \d+|[A-Z][\p{L}.'-]+(?: [A-Z][\p{L}.'-]+)?) (?:will|shall)|(?:I|[Ww]e)['’]ll) (?!be\b|have\b|just be\b)\S+\s+\S+/u.test(
           phrase,
         )
       );

@@ -177,3 +177,52 @@ test("Speech API rejects unknown or over-budget duration before storage", async 
     else process.env.BUCKET_NAME = prior;
   }
 });
+import { maxWait, nextAction, queueKey } from "./local-queue.js";
+import { mergeTranscript } from "./merge-transcript.js";
+test("Fallback waits two hours, respects busy or edited drafts, and separates accounts", async () => {
+  const q = { now: 1, deadline: maxWait + 1, disabled: false, transcript: "" };
+  assert.equal(maxWait, 7200000);
+  assert.equal(nextAction(q), "waiting");
+  assert.equal(nextAction({ ...q, now: maxWait + 1 }), "start");
+  assert.equal(
+    nextAction({ ...q, now: maxWait + 5, disabled: true }),
+    "paused",
+  );
+  assert.equal(
+    nextAction({ ...q, now: maxWait + 5, transcript: "Reviewed text" }),
+    "protect",
+  );
+  const clip = "data:audio/wav;base64,QUJD";
+  assert.notEqual(
+    await queueKey("first", clip),
+    await queueKey("second", clip),
+  );
+  assert.notEqual(
+    await queueKey("first", clip),
+    await queueKey("first", clip + "REVG"),
+  );
+});
+test("Selective enhancement preserves human edits, additions and deletions", () => {
+  const base =
+    "[00:00] Opening\n[00:06] Draft figure\n[00:14] Approved\n[00:21] Removed";
+  const current =
+    "[00:00] Opening\n[00:06] Corrected by secretary\n[00:10] Context\n[00:14] Approved";
+  const next =
+    "[00:00] Welcome\n[00:06] New figure\n[00:14] Approved today\n[00:21] Readded";
+  const result = mergeTranscript(base, current, next);
+  assert.equal(
+    result.text,
+    "[00:00] Welcome\n[00:06] Corrected by secretary\n[00:10] Context\n[00:14] Approved today",
+  );
+  assert.deepEqual(
+    result.conflicts.map((x) => x.id),
+    ["00:06", "00:21"],
+  );
+  assert.equal(mergeTranscript(base, base, next).text, next);
+});
+test("Ambiguous timestamps require manual comparison", () => {
+  const before = "[00:00] A\n[00:00] B";
+  const result = mergeTranscript(before, before + "\nNote", "[00:00] C");
+  assert.equal(result.text, before + "\nNote");
+  assert.equal(result.conflicts.length, 1);
+});

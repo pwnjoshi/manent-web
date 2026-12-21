@@ -3,7 +3,14 @@ import FFT from "fft.js";
 ort.env.wasm.numThreads = 1;
 const sr = 16000;
 async function model(path) {
-  const url = "https://huggingface.co/" + path;
+  const url =
+    import.meta.env.VITE_LOCAL_SPEECH === "true"
+      ? self.location.origin +
+        "/models/" +
+        (path.startsWith("Wespeaker")
+          ? "embedding.onnx"
+          : "onnx-community/pyannote-segmentation-3.0/onnx/model.onnx")
+      : "https://huggingface.co/" + path;
   const cache = await caches.open("manent-voices-1");
   let response = await cache.match(url);
   if (!response) {

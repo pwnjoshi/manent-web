@@ -55,13 +55,20 @@ http
     if (path != "/api") {
       try {
         const p = path === "/" ? "/index.html" : path;
-        if (!/^\/(?:assets\/)?[\w.-]+\.[\w]+$/.test(p)) throw Error();
+        const modelFile =
+          /^\/models\/(?:ready\.json|embedding\.onnx|ort-wasm-simd-threaded(?:\.jsep)?\.(?:wasm|mjs)|(?:Xenova\/whisper-base\.en|onnx-community\/pyannote-segmentation-3\.0)\/(?:[a-z_]+\.json|onnx\/[a-z_]+\.onnx))$/.test(
+            p,
+          );
+        if (!modelFile && !/^\/(?:assets\/)?[\w.-]+\.[\w]+$/.test(p))
+          throw Error();
         const buf = readFileSync("dist" + p);
         res.setHeader(
           "Content-Type",
           {
             html: "text/html",
             js: "text/javascript",
+            mjs: "text/javascript",
+            json: "application/json",
             css: "text/css",
             webp: "image/webp",
             svg: "image/svg+xml",

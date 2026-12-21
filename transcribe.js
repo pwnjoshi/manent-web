@@ -6,6 +6,7 @@ export async function transcribe(
   progress = () => {},
   signal,
   enhancedOptions,
+  onPartial,
 ) {
   const ctx = new AudioContext({ sampleRate: 16000 });
   let mono;
@@ -33,6 +34,17 @@ export async function transcribe(
       enhancedOptions.fast,
     );
   }
+  if (
+    import.meta.env.VITE_LOCAL_SPEECH === "true" &&
+    Number.isInteger(speakers) &&
+    speakers > 0 &&
+    lang.startsWith("en") &&
+    !translate
+  ) {
+    const labels = await getVoices(mono, speakers, progress, signal);
+    signal?.throwIfAborted();
+    speakers = labels;
+  }
   const worker = new Worker(new URL("./speech.worker.js", import.meta.url), {
     type: "module",
   });
@@ -42,13 +54,37 @@ export async function transcribe(
       cancel = () => reject(new DOMException("Cancelled", "AbortError"));
       signal?.addEventListener("abort", cancel, { once: true });
       worker.onmessage = ({ data }) => {
-        if (data.error) reject(Error(data.error));
+        if (data.partial) onPartial?.(data.partial);
+        else if (data.error) reject(Error(data.error));
         else if (data.percent !== undefined) progress(data.percent);
         else if (data.text) resolve(data.text);
         else reject(Error("No speech detected"));
       };
       worker.onerror = () => reject(Error("Speech worker unavailable"));
       worker.postMessage({ mono, lang, translate, speakers }, [mono.buffer]);
+    });
+  } finally {
+    worker.terminate();
+    signal?.removeEventListener("abort", cancel);
+  }
+}
+async function getVoices(mono, count, progress, signal) {
+  if (count < 1 || count > 12) throw Error("Choose 1 to 12 speakers");
+  const worker = new Worker(new URL("./voices.worker.js", import.meta.url), {
+    type: "module",
+  });
+  let cancel;
+  try {
+    return await new Promise((resolve, reject) => {
+      cancel = () => reject(new DOMException("Cancelled", "AbortError"));
+      signal?.addEventListener("abort", cancel, { once: true });
+      worker.onerror = () => reject(Error("Speaker grouping unavailable"));
+      worker.onmessage = ({ data }) => {
+        if (data.error) reject(Error(data.error));
+        else if (data.words) resolve(data.words);
+        else progress(data.percent, "Grouping voices");
+      };
+      worker.postMessage({ mono, count });
     });
   } finally {
     worker.terminate();

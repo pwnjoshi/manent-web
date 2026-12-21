@@ -132,3 +132,10 @@ test("Deleting evidence invalidates pending verification and stale review IDs", 
   act("p", "approve");
   assert.equal(m.versions.at(-1).verification, next.verification);
 });
+test("numbered speaker commitments survive minutes without inventing a member", async () => {
+  const { actions } = await import("./logic.js");
+  const line = "Speaker 2 will contact the print vendor by Friday.";
+  assert.deepEqual(actions(line), [line]);
+  assert.deepEqual(actions("Speaker 2 will not contact the vendor."), []);
+  assert.deepEqual(actions("Speaker 2 will contact the vendor?"), []);
+});

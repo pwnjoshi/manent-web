@@ -64,6 +64,7 @@ export async function recognizeMono(
   progress,
   signal,
   filterState = { h: 0, prev: 0 },
+  partial,
 ) {
   const english = lang.startsWith("en") && !translate;
   const recognize = (speech[english] ??= await pipeline(
@@ -80,8 +81,10 @@ export async function recognizeMono(
   }
   Object.assign(filterState, { prev, h });
   const result = { chunks: [] };
+  const clean = (text) => text.replace(/\[BLANK_AUDIO\]/gi, "").trim();
   for (let offset = 0; offset < mono.length; offset += 16000 * 15) {
     signal?.throwIfAborted();
+    const startAt = result.chunks.length;
     progress(Math.floor((offset / mono.length) * 100));
     const segment = mono.slice(offset, offset + 16000 * 15);
     if (segment.length < 4000) break;
@@ -97,7 +100,7 @@ export async function recognizeMono(
       return_timestamps: true,
       no_repeat_ngram_size: 6,
     });
-    if (!part.chunks.length) {
+    if (!part.chunks.some((chunk) => clean(chunk.text))) {
       for (let k = 0; k < segment.length; k += 80000) {
         const slice = segment.slice(k, k + 80000);
         if (slice.length < 4000) break;
@@ -112,8 +115,9 @@ export async function recognizeMono(
           max_new_tokens: 45,
           no_repeat_ngram_size: 4,
         });
+        if (!clean(raw.text)) continue;
         result.chunks.push({
-          text: "[Review audio] " + raw.text.trim(),
+          text: "[Review audio] " + clean(raw.text),
           timestamp: [
             (offset + k) / 16000,
             (offset + k + slice.length) / 16000,
@@ -123,27 +127,61 @@ export async function recognizeMono(
     }
     for (const chunk of part.chunks) {
       const [start, end] = chunk.timestamp;
-      if (start >= segment.length / 16000) continue;
+      if (start >= segment.length / 16000 || !clean(chunk.text)) continue;
       result.chunks.push({
         ...chunk,
+        text: clean(chunk.text),
         timestamp: [
           offset / 16000 + start,
           offset / 16000 + Math.min(end ?? start + 2, segment.length / 16000),
         ],
       });
     }
+    if (partial && result.chunks.length > startAt) {
+      const fresh = result.chunks
+        .slice(startAt)
+        .map(
+          ({ timestamp, text }) =>
+            "[" +
+            new Date(timestamp[0] * 1000).toISOString().slice(11, 19) +
+            "] " +
+            text.trim(),
+        );
+      partial(fresh.join("\n"));
+    }
   }
   signal?.throwIfAborted();
   progress(99);
-  const labels = speakers ? await labelSpeech(mono, result.chunks) : [];
+  const labels = Array.isArray(speakers)
+    ? result.chunks.map(({ timestamp: [start, end] }) => {
+        const hits = speakers
+          .map((v) => ({
+            ...v,
+            overlap:
+              Math.min(v.end, end ?? start + 1) - Math.max(v.start, start),
+          }))
+          .filter((v) => v.overlap > 0)
+          .sort((a, b) => b.overlap - a.overlap);
+        const best = hits[0];
+        if (!best) return "[Review audio] ";
+        const overlap = hits.some((v) => v.id !== best.id && v.overlap > 0.25);
+        return (
+          "Speaker " +
+          best.id +
+          ": " +
+          (best.weak || overlap ? "[Review audio] " : "")
+        );
+      })
+    : speakers
+      ? await labelSpeech(mono, result.chunks)
+      : [];
   return result.chunks
     .map(
       ({ timestamp, text }, i) =>
         "[" +
         new Date(timestamp[0] * 1000).toISOString().slice(11, 19) +
         "] " +
-        (labels[i] || "") +
-        text.trim(),
+        ((labels[i] || "") + text.trim()).replace(/(?:\[Review audio\]\s*){2,}/gi, "[Review audio] "),
     )
     .join("\n");
 }

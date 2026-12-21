@@ -1645,7 +1645,9 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
     const id = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(id);
   }, [rec, paused]);
-  const enhanced = precise && lang.startsWith("en");
+  const localEnglish =
+    import.meta.env.VITE_LOCAL_SPEECH === "true" && lang.startsWith("en");
+  const enhanced = precise && lang.startsWith("en") && !localEnglish;
   const [agenda, agendaUpdate] = use("");
   const pauseStarted = useRef();
   const recorder = useRef(),
@@ -1662,6 +1664,66 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
     [percent, setPercent] = use(null),
     stopSpeech = useRef(null);
   effect(() => () => stopSpeech.current?.abort(), []);
+  const [partial, preview] = use("");
+  const latestTranscript = useRef(t),
+    currentAudio = useRef(audio);
+  latestTranscript.current = t;
+  currentAudio.current = audio;
+  async function processLocal(enhanced) {
+    if (!consent || rec || reading) return;
+    preview("");
+    J(true);
+    stopSpeech.current = new AbortController();
+    setPercent(0);
+    try {
+      setEngineInfo("");
+      setStage("Preparing audio");
+      const result = await (
+        await import("./transcribe")
+      ).transcribe(
+        audio,
+        lang,
+        false,
+        localEnglish && !enhanced && labelVoices
+          ? Number(speakerCount)
+          : labelVoices,
+        (percent, label) => {
+          setPercent(percent);
+          setStage(label || "Transcribing");
+        },
+        stopSpeech.current.signal,
+        enhanced
+          ? {
+              fast,
+              count: labelVoices ? Number(speakerCount) : 0,
+            }
+          : null,
+        (chunk) =>
+          preview((previous) => [previous, chunk].filter(Boolean).join("\n")),
+      );
+      preview("");
+      if (latestTranscript.current !== t || currentAudio.current !== audio) {
+        say("Your recording or transcript changed. The current work was kept.");
+        return;
+      }
+      U(enhanced ? result.text : result);
+      setEngineInfo(
+        enhanced
+          ? result.note ||
+              "Both English passes completed. Review the marked passages."
+          : "",
+      );
+    } catch (e) {
+      say(
+        e.name === "AbortError"
+          ? "Transcription stopped."
+          : "Transcription unavailable. Import text instead.",
+      );
+    } finally {
+      J(false);
+      setPercent(null);
+    }
+  }
   function load(file, fromMic = false) {
     if (!file) return;
     if (
@@ -1680,6 +1742,7 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
     J(true);
     r.onload = () => {
       setEngineInfo("");
+      preview("");
       if (!fromMic) U("");
       R(r.result);
       J(false);
@@ -2062,9 +2125,15 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
           </label>
           {audio && (
             <>
-              <audio controls src={playback || undefined} />
+              <audio
+                id="capture-recording"
+                controls
+                src={playback || undefined}
+              />
               {!demo && audio && lang.startsWith("en") && (
                 <CloudSpeech
+                  actor={user}
+                  localStart={() => processLocal(false)}
                   key={audio.length + audio.slice(-64)}
                   transcript={t}
                   audio={audio}
@@ -2078,7 +2147,13 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
                   }}
                 />
               )}
-              {lang.startsWith("en") && (
+              {localEnglish && (
+                <small>
+                  English speech runs on this device using local model files.
+                  Verify names and amounts before sharing.
+                </small>
+              )}
+              {lang.startsWith("en") && !localEnglish && (
                 <div className="hear">
                   <label>
                     <input
@@ -2127,7 +2202,7 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
                 />{" "}
                 Suggest speaker labels on this device
               </label>
-              {enhanced && labelVoices && (
+              {(enhanced || localEnglish) && labelVoices && (
                 <label>
                   How many people spoke? (1–12)
                   <input
@@ -2141,7 +2216,13 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
                   />
                 </label>
               )}
-              {labelVoices && !enhanced && (
+              {labelVoices && localEnglish && !enhanced && (
+                <small>
+                  Enter the number of speakers. Labels are estimates. Check
+                  overlapping voices and confirm names.
+                </small>
+              )}
+              {labelVoices && !enhanced && !localEnglish && (
                 <small>
                   Check names before sharing. Labels restart each minute and may
                   combine overlapping voices.
@@ -2190,7 +2271,7 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
                   rec ||
                   reading ||
                   !consent ||
-                  (enhanced &&
+                  ((enhanced || localEnglish) &&
                     labelVoices &&
                     (!Number.isInteger(+speakerCount) ||
                       +speakerCount < 1 ||
@@ -2201,57 +2282,49 @@ function Capture({ o, user, say, save, demo, busy, existing }) {
                     !confirm(
                       enhanced
                         ? "Download two English speech models (about 1.3 GB on first use) and replace the transcript? Audio stays on this device during transcription."
-                        : "Download the speech model and transcribe on this device? This replaces the transcript.",
+                        : import.meta.env.VITE_LOCAL_SPEECH === "true" &&
+                            lang.startsWith("en")
+                          ? "Use this site's English model on this device? This replaces the transcript."
+                          : "Download the speech model and transcribe on this device? This replaces the transcript.",
                     )
                   )
                     return;
-                  J(true);
-                  stopSpeech.current = new AbortController();
-                  setPercent(0);
-                  try {
-                    setEngineInfo("");
-                    setStage("Preparing audio");
-                    const result = await (
-                      await import("./transcribe")
-                    ).transcribe(
-                      audio,
-                      lang,
-                      false,
-                      labelVoices,
-                      (percent, label) => {
-                        setPercent(percent);
-                        setStage(label || "Transcribing");
-                      },
-                      stopSpeech.current.signal,
-                      enhanced
-                        ? {
-                            fast,
-                            count: labelVoices ? Number(speakerCount) : 0,
-                          }
-                        : null,
-                    );
-                    U(enhanced ? result.text : result);
-                    setEngineInfo(
-                      enhanced
-                        ? result.note ||
-                            "Both English passes completed. Review the marked passages."
-                        : "",
-                    );
-                  } catch (e) {
-                    say(
-                      e.name === "AbortError"
-                        ? "Transcription stopped."
-                        : "Transcription unavailable. Import text instead.",
-                    );
-                  } finally {
-                    J(false);
-                    setPercent(null);
-                  }
+                  await processLocal(enhanced);
                 }}
               >
                 {reading ? "Processing locally…" : "Transcribe on device"}
               </button>
               {engineInfo && <p role="status">{engineInfo}</p>}
+              {partial && (
+                <section className="fallback" aria-label="Draft preview">
+                  <strong>
+                    {reading ? "Draft in progress" : "Partial transcript"}
+                  </strong>
+                  <small>
+                    Unverified · Speaker labels are added at the end when
+                    selected.
+                  </small>
+                  <pre
+                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+                  >
+                    {partial.split("\n").slice(-4).join("\n")}
+                  </pre>
+                  {!reading && !t.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        U(partial);
+                        preview("");
+                        setEngineInfo(
+                          "Partial draft. Review the missing portion before submitting.",
+                        );
+                      }}
+                    >
+                      Keep partial draft
+                    </button>
+                  )}
+                </section>
+              )}
               {reading && percent !== null && (
                 <div role="status">
                   <small>{stage}</small>

@@ -733,3 +733,22 @@ svg.vidurMark {
   min-height: 44px;
   gap: 8px;
 }
+.fallback {
+  margin: 16px 0;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--lav);
+  overflow-wrap: anywhere;
+}
+.fallback p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.fallback .row {
+  gap: 10px;
+  margin: 14px 0 5px;
+}
+.fallback button {
+  min-height: 46px;
+}

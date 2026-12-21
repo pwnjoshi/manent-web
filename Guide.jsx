@@ -601,7 +601,7 @@ export function Guide({
                   required
                   id="owner"
                   defaultValue={
-                    Object.keys(o.members).find(
+                    /^Speaker \d+ /i.test(suggested) ? "" : Object.keys(o.members).find(
                       (k) =>
                         k.split("@")[0] ===
                         suggested?.split(" ")[0].toLowerCase(),
@@ -669,7 +669,7 @@ export function Guide({
                   : "A different president must approve this revision."}
               </p>
             )}
-            {m.kept?.length > 0 && (
+            {(draft || review) && m.kept?.length > 0 && (
               <p>
                 {m.kept.length} flagged line(s) retained by the author. Check
                 the evidence before approval.
