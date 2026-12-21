@@ -24,6 +24,15 @@ export function mediaPermission(o, who, a) {
     throw Error("Cannot upload this recording");
 }
 export function expireMedia(o, m) {
+  if (m.expired) return;
+  // A pending check belongs to the evidence that was actually reviewed.
+  // Do not copy deleted source material into a new review.
+  if (m.stage === "Review") {
+    delete m.attestation;
+    m.reviewId = crypto.randomUUID();
+  }
+  delete m.undo;
+  m.kept = [];
   m.t = "";
   m.expired = true;
   delete m.audio;

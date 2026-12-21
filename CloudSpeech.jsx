@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import { estimateSpeech, rupees, speechLimit } from "./speech-budget.js";
+import React, { useState, useEffect, useRef } from "react";
 import { compact, recover } from "./selective.js";
-const price = (seconds) => "$" + (Math.ceil(seconds) * 0.0001).toFixed(4);
+const price = (seconds) => rupees(estimateSpeech(seconds));
 export default function CloudSpeech({
   audio,
   transcript,
@@ -16,6 +17,11 @@ export default function CloudSpeech({
     [pack, stage] = useState(null),
     [seconds, duration] = useState(0),
     [complete, finish] = useState(false);
+  const [reserved, setReserved] = useState(0);
+  const currentText = useRef(transcript);
+  currentText.current = transcript;
+  const cost = estimateSpeech(pack ? pack.seconds : seconds);
+  const projected = reserved + cost;
   useEffect(() => {
     const player = new Audio();
     player.onloadedmetadata = () =>
@@ -28,13 +34,24 @@ export default function CloudSpeech({
     };
   }, [audio]);
   async function request(file, format) {
-    const { ticket, url } = await api({
+    const original = pack ? await (await fetch(audio)).blob() : file;
+    const fingerprint = await crypto.subtle.digest(
+      "SHA-256",
+      await original.arrayBuffer(),
+    );
+    const recordingKey = Array.from(new Uint8Array(fingerprint), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    const { ticket, url, reservedPaise } = await api({
+      recordingKey,
+      seconds: pack ? pack.seconds : seconds,
       op: "speechStart",
       org,
       format,
       size: file.size,
       consent: true,
     });
+    setReserved(reservedPaise);
     set("Uploading to private storage…");
     const r = await fetch(url, {
       method: "PUT",
@@ -62,11 +79,10 @@ export default function CloudSpeech({
     throw Error("Timed out. AWS may still be processing. Avoid resubmitting.");
   }
   async function submit() {
-    const amount = pack
-      ? price(pack.seconds)
-      : seconds
-        ? price(seconds)
-        : "$0.36 per hour";
+    if (projected > speechLimit || running) return;
+    const amount =
+      rupees(cost) + " (estimated session total " + rupees(projected) + ")";
+    const originalText = transcript;
     if (
       !confirm(
         "I have permission to send " +
@@ -86,6 +102,10 @@ export default function CloudSpeech({
           "wav",
         );
         const result = recover(base.items, response.items, pack.windows);
+        if (currentText.current !== originalText)
+          throw Error(
+            "Your transcript changed during processing. Your edits were preserved.",
+          );
         done(result.text);
         finish(true);
         stage(null);
@@ -113,6 +133,10 @@ export default function CloudSpeech({
 
       if (!format) throw Error("Use MP3, WAV, WebM, Ogg, FLAC or M4A audio.");
       const result = await request(file, format);
+      if (currentText.current !== originalText)
+        throw Error(
+          "Your transcript changed during processing. Your edits were preserved.",
+        );
       save(result);
       done(result.text);
       set("Checking for missed speech on this device…");
@@ -159,7 +183,7 @@ export default function CloudSpeech({
           English · Up to four speaker groups ·{" "}
           {seconds
             ? price(seconds) + " estimated for this recording"
-            : "$0.36 per audio hour"}
+            : "Waiting for a reliable duration"}
         </p>
       )}
       {pack && (
@@ -175,9 +199,29 @@ export default function CloudSpeech({
         credits, taxes and storage.
       </small>
       {(!base || pack) && !complete && (
+        <p role="status">
+          {!Number.isFinite(projected)
+            ? "Cloud upload paused until duration is known. You can still import captions."
+            : projected > speechLimit
+              ? "Cloud upload blocked. Estimated " +
+                rupees(projected) +
+                " including this session’s checks. Use captions or on-device transcription."
+              : "Estimated speech total this session " +
+                rupees(projected) +
+                " of ₹30."}{" "}
+          ₹10 of the ₹40 target is set aside for other costs. Planning rate
+          ₹100/USD. Earlier attempts may also count.
+        </p>
+      )}
+      {(!base || pack) && !complete && (
         <button
           type="button"
-          disabled={disabled || running || !!(base && transcript !== base.text)}
+          disabled={
+            disabled ||
+            running ||
+            projected > speechLimit ||
+            !!(base && transcript !== base.text)
+          }
           onClick={submit}
         >
           {pack ? "Check selected gaps" : "Transcribe in cloud"}

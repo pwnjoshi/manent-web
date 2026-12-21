@@ -98,3 +98,37 @@ test("Real minutes require a fresh verification note for each approved revision"
   );
   assert.equal(m.versions.length, 1);
 });
+test("Deleting evidence invalidates pending verification and stale review IDs", () => {
+  const o = create("Club", "p");
+  o.members.s = "Secretary";
+  const m = {
+    ...sample()[0],
+    sample: false,
+    consent: true,
+    draft: minutes(script),
+  };
+  const act = (who, op, data) => apply(o, who, { op, id: m.id, data });
+  act("s", "create", m);
+  act("s", "submit");
+  const first = {
+    verification: "Checked against the recording at 00:14.",
+    resolved: [],
+    reviewId: m.reviewId,
+  };
+  act("s", "attest", first);
+  act("p", "purge");
+  assert.equal(m.attestation, undefined);
+  assert.notEqual(first.reviewId, m.reviewId);
+  assert.throws(() => act("p", "approve"), /Secretary verification/);
+  assert.throws(() => act("s", "attest", first), /Review changed/);
+  const next = {
+    reviewId: m.reviewId,
+    verification: "Checked against the separately signed resolution.",
+    resolved: verify(m.t, m.draft)
+      .filter((x) => x.status !== "Supported")
+      .map((x) => x.claim),
+  };
+  act("s", "attest", next);
+  act("p", "approve");
+  assert.equal(m.versions.at(-1).verification, next.verification);
+});

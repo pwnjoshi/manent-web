@@ -49,6 +49,58 @@ export function RailIcon({ name, fallback: Icon }) {
     </svg>
   );
 }
+function RecordSources({ record, open }) {
+  const [expanded, setExpanded] = useState(false);
+  const sources = React.useMemo(() => {
+    if (!expanded || !record.t || record.expired || record.restricted)
+      return [];
+    const results = verify(record.t, record.draft);
+    return [
+      ...new Map(
+        results
+          .filter((x) => x.status === "Supported" && x.ref)
+          .map((x) => [x.ref, x]),
+      ).values(),
+    ];
+  }, [expanded, record.t, record.draft, record.expired, record.restricted]);
+  if (
+    record.restricted ||
+    record.expired ||
+    !record.t?.trim() ||
+    record.stage !== "Published"
+  )
+    return null;
+  if (record.sample) return <SampleSource record={record} />;
+  return (
+    <details
+      className="trace handoffTrace"
+      onToggle={(e) => setExpanded(e.currentTarget.open)}
+    >
+      <summary>Check source lines</summary>
+      {expanded &&
+        (sources.length ? (
+          sources.map(({ claim, ref }) => {
+            const stamp = ref.match(/^\[([\d:]+)\]/)?.[1];
+            return (
+              <div className="linkedClaim" key={ref}>
+                <strong>{claim}</strong>
+                <p>{ref}</p>
+                <button
+                  className="soft"
+                  onClick={() => open(record, "Transcript", ref)}
+                >
+                  Open source{stamp && " · " + stamp}
+                  <ArrowUpRight />
+                </button>
+              </div>
+            );
+          })
+        ) : (
+          <p>No matching source lines found. Review the transcript manually.</p>
+        ))}
+    </details>
+  );
+}
 function SampleSource({ record }) {
   if (!record.sample || record.restricted || record.expired || !record.t)
     return null;
@@ -113,12 +165,23 @@ export function Handover({ hist, tasks, open, download }) {
                 .map((line, i) => (
                   <p key={i}>{line}</p>
                 ))}
-              <SampleSource record={x} />
+              <RecordSources record={x} open={open} />
               <div className="handoffLinks">
-                <button className="plain" onClick={() => open(x, "Minutes")}>
-                  <FileText /> Open minutes
+                <button
+                  className="plain"
+                  onClick={() =>
+                    open(x, x.stage === "Published" ? "Minutes" : "History")
+                  }
+                >
+                  <FileText />{" "}
+                  {x.stage === "Published"
+                    ? "Open minutes"
+                    : "Last published version"}
                 </button>
-                {!x.restricted && !x.expired && x.t?.trim() ? (
+                {x.stage === "Published" &&
+                !x.restricted &&
+                !x.expired &&
+                x.t?.trim() ? (
                   <button
                     className="soft"
                     onClick={() => open(x, "Transcript")}
@@ -129,9 +192,11 @@ export function Handover({ hist, tasks, open, download }) {
                   <small>
                     {x.restricted
                       ? "Minutes only"
-                      : x.expired
-                        ? "Evidence expired"
-                        : "No transcript"}
+                      : x.stage !== "Published"
+                        ? "New revision in progress"
+                        : x.expired
+                          ? "Evidence expired"
+                          : "No transcript"}
                   </small>
                 )}
               </div>

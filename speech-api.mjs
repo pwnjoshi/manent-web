@@ -1,3 +1,4 @@
+import { reserveEstimate } from "./speech-budget.js";
 import { combine, rescale } from "./cloud-combine.js";
 import { createHash, randomUUID } from "node:crypto";
 import {
@@ -46,6 +47,55 @@ export async function speech(a, who, o) {
       a.size > 48 * 1024 * 1024
     )
       throw Error("Confirm cloud consent and choose up to 48 MB.");
+    if (!/^[a-f0-9]{64}$/.test(a.recordingKey || ""))
+      throw Error("Recording identifier missing. Reload before uploading.");
+    // One private budget record per organization and original recording. Conditional
+    // writes serialize overlapping tabs. A failed or timed-out transfer stays reserved.
+    const budgetKey =
+      "quota/estimate-" +
+      createHash("sha256")
+        .update(JSON.stringify([o.id, a.recordingKey]))
+        .digest("hex");
+    const reservedPaise = await reserveEstimate({
+      seconds: a.seconds,
+      secondSeconds: a.secondSeconds,
+      dual: a.dual === true,
+      async read() {
+        try {
+          const object = await s.send(
+            new GetObjectCommand({ Bucket, Key: budgetKey }),
+          );
+          const spent = Number(await object.Body.transformToString());
+          if (!Number.isSafeInteger(spent) || spent <= 0 || !object.ETag)
+            throw Error();
+          return { spent, version: object.ETag };
+        } catch (e) {
+          if (e.name === "NoSuchKey" || e.$metadata?.httpStatusCode === 404)
+            return null;
+          throw Error(
+            "Cannot check the recording budget. No audio was uploaded.",
+          );
+        }
+      },
+      async write(total, version) {
+        try {
+          await s.send(
+            new PutObjectCommand({
+              Bucket,
+              Key: budgetKey,
+              Body: String(total),
+              ...(version ? { IfMatch: version } : { IfNoneMatch: "*" }),
+            }),
+          );
+          return true;
+        } catch (e) {
+          if ([409, 412].includes(e.$metadata?.httpStatusCode)) return false;
+          throw Error(
+            "Cannot reserve the recording budget. No audio was uploaded.",
+          );
+        }
+      },
+    });
     let ok = false;
     const bench =
       process.env.MANENT_QA === "live-audio" &&
@@ -83,6 +133,7 @@ export async function speech(a, who, o) {
       );
     return {
       ticket,
+      reservedPaise,
       url: await sign(Key, a.size),
       second:
         a.dual === true

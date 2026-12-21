@@ -1393,8 +1393,9 @@ function Review({
           {admin && !m.expired && (
             <button
               onClick={() =>
-                confirm("Permanently remove recording and transcript?") &&
-                change("purge")
+                confirm(
+                  "Permanently remove the recording, transcript, attachments and bookmarks? Pending verification will reset. Approved minutes will remain.",
+                ) && change("purge")
               }
             >
               Delete evidence

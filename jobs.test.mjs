@@ -88,3 +88,20 @@ test("SMTP inbox receives one notification after retry, without meeting contents
     server.close();
   }
 });
+test("Scheduled expiry clears obsolete review checks even before physical cleanup", async () => {
+  const { o, m, opts } = fixture();
+  Object.assign(m, {
+    stage: "Review",
+    reviewId: "old",
+    attestation: { reviewId: "old" },
+    undo: { draft: "prior" },
+    kept: ["prior"],
+  });
+  await sweep(o, { ...opts, send: null });
+  assert.equal(m.expired, true);
+  assert.equal(m.attestation, undefined);
+  assert.notEqual(m.reviewId, "old");
+  assert.equal(m.undo, undefined);
+  assert.deepEqual(m.kept, []);
+  assert.equal(m.official.draft, "Minutes");
+});

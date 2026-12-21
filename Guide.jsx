@@ -338,7 +338,7 @@ export function Guide({
           <ArrowLeft /> Meetings
         </button>
         <span>{m.title}</span>
-        {demo && m.sample && <Replay />}
+        {demo && m.sample && !m.expired && <Replay />}
         <Menu
           label={
             <>
@@ -368,6 +368,14 @@ export function Guide({
         index={index}
       />
       <section className="paper" key={stage + (item?.claim || "")}>
+        {m.expired && (
+          <p role="status" className="brief">
+            The recording and transcript have been removed.{" "}
+            {review
+              ? "Verify against independent records or request changes before approval."
+              : "Any approved minutes remain available."}
+          </p>
+        )}
         <small className="label">
           {item ? pending.length + " to check" : m.title + " · " + m.date}
         </small>

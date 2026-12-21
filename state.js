@@ -1,3 +1,4 @@
+import { expireMedia } from "./media.js";
 import { uid, roles, lines, verify } from "./logic.js";
 
 // Only the fully supported, authored training case can skip manual documentation.
@@ -340,12 +341,7 @@ export function apply(o, who, { op, id, data: d }) {
           break;
         case "purge":
           check(admin);
-          m.t = "";
-          delete m.audio;
-          delete m.media;
-          delete m.files;
-          delete m.bookmarks;
-          m.expired = true;
+          expireMedia(o, m);
           break;
         default:
           check(false);

@@ -717,3 +717,19 @@ svg.vidurMark {
   display: block;
   margin-top: 5px;
 }
+.linkedClaim {
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.linkedClaim strong {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.linkedClaim p {
+  margin: 8px 0 12px;
+}
+.linkedClaim button {
+  min-height: 44px;
+  gap: 8px;
+}

@@ -69,16 +69,111 @@ test("second pass preserves the original clock", () => {
     8.5,
   );
 });
-import {compact,recover} from "./selective.js"
-test("selective pass skips silence, respects budget and keeps the source clock",()=>{
-const samples=new Float32Array(16000*30)
-assert.equal(compact(samples,[]),null)
-for(let i=0;i<samples.length;i++)if((i%32000)<9000)samples[i]=Math.sin(i*.13)*.1
-const pack=compact(samples,[])
-assert(pack&&pack.seconds<=6)
-const w=pack.windows[0]
-const result=recover([],[{type:"pronunciation",speaker_label:"spk_0",alternatives:[{content:"Yes",confidence:"0.99"}],start_time:(w.at+.1)/.85,end_time:(w.at+.3)/.85}],pack.windows)
-assert.equal(result.count,1)
-assert(result.text.includes("[Review audio] Yes"))
-assert(!result.text.includes("Speaker"))
-})
+import { compact, recover } from "./selective.js";
+test("selective pass skips silence, respects budget and keeps the source clock", () => {
+  const samples = new Float32Array(16000 * 30);
+  assert.equal(compact(samples, []), null);
+  for (let i = 0; i < samples.length; i++)
+    if (i % 32000 < 9000) samples[i] = Math.sin(i * 0.13) * 0.1;
+  const pack = compact(samples, []);
+  assert(pack && pack.seconds <= 6);
+  const w = pack.windows[0];
+  const result = recover(
+    [],
+    [
+      {
+        type: "pronunciation",
+        speaker_label: "spk_0",
+        alternatives: [{ content: "Yes", confidence: "0.99" }],
+        start_time: (w.at + 0.1) / 0.85,
+        end_time: (w.at + 0.3) / 0.85,
+      },
+    ],
+    pack.windows,
+  );
+  assert.equal(result.count, 1);
+  assert(result.text.includes("[Review audio] Yes"));
+  assert(!result.text.includes("Speaker"));
+});
+import { estimateSpeech, reserveEstimate } from "./speech-budget.js";
+test("Batch estimates round each pass separately and reserve overhead", async () => {
+  assert.equal(estimateSpeech(1), 15);
+  assert.equal(estimateSpeech(1256.38), 1257);
+  for (const seconds of [0, NaN, undefined, Infinity, -1])
+    assert.equal(estimateSpeech(seconds), Infinity);
+  let spent = 0;
+  const ledger = {
+    read: async () => ({ spent, version: String(spent) }),
+    write: async (value, version) => {
+      if (String(spent) !== version) return false;
+      spent = value;
+      return true;
+    },
+  };
+  assert.equal(await reserveEstimate({ ...ledger, seconds: 1256.38 }), 1257);
+  assert.equal(await reserveEstimate({ ...ledger, seconds: 251 }), 1508);
+  await assert.rejects(
+    reserveEstimate({ ...ledger, seconds: 1500 }),
+    /allowance/,
+  );
+  assert.equal(spent, 1508);
+  await assert.rejects(
+    reserveEstimate({ ...ledger, seconds: 3525.7 }),
+    /allowance/,
+  );
+  await assert.rejects(
+    reserveEstimate({ ...ledger, seconds: 2, dual: true }),
+    /duration/,
+  );
+  assert.equal(
+    await reserveEstimate({
+      ...ledger,
+      seconds: 1477,
+      dual: true,
+      secondSeconds: 2,
+    }),
+    3000,
+  );
+  await assert.rejects(reserveEstimate({ ...ledger, seconds: 1 }), /allowance/);
+});
+test("Two overlapping tabs cannot reserve the same remaining allowance", async () => {
+  let spent = 2000;
+  const request = () =>
+    reserveEstimate({
+      seconds: 700,
+      read: async () => ({ spent, version: String(spent) }),
+      write: async (value, version) => {
+        if (String(spent) !== version) return false;
+        spent = value;
+        return true;
+      },
+    });
+  const results = await Promise.allSettled([request(), request()]);
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(spent, 2700);
+});
+test("Speech API rejects unknown or over-budget duration before storage", async () => {
+  const prior = process.env.BUCKET_NAME;
+  process.env.BUCKET_NAME = "test-only";
+  try {
+    const request = {
+      op: "speechStart",
+      format: "mp3",
+      consent: true,
+      size: 200,
+      recordingKey: "a".repeat(64),
+    };
+    for (const seconds of [0, undefined, 3526]) {
+      await assert.rejects(
+        speech({ ...request, seconds }, "s", {
+          id: "test",
+          members: { s: "Secretary" },
+        }),
+        /duration|allowance/,
+      );
+    }
+  } finally {
+    if (prior === undefined) delete process.env.BUCKET_NAME;
+    else process.env.BUCKET_NAME = prior;
+  }
+});
